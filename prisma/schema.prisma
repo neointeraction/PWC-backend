@@ -49,6 +49,8 @@ model User {
   counsellor          Counsellor?
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  askUsQuestions      AskUsQuestion[]
+  careerNewsPosted    CareerNews[]
 
   @@map("users")
 }
@@ -250,6 +252,15 @@ model Student {
   // is the institute). Free text, admin-entered per student.
   className        String
   divisionName     String
+  // Class 11/12 only — set on the one-time profile form (DRAFT). Stable codes from
+  // src/common/constants/streams.ts (e.g. "SCIENCE" / "PCM"); null for Class 9/10 and for
+  // legacy 11/12 students who haven't been prompted yet. Pair validity is enforced in the
+  // service layer, not the DB, so adding a sub-stream never needs a migration.
+  stream           String?
+  subStream        String?
+  // Class 11/12 only, free text (e.g. "English", "Hindi"). Optional; pre-fills the First
+  // Language row of the pre-counselling academic-record table.
+  firstLanguage    String?
   mobile           String            @unique
   whatsappNumber   String?
   // A second way to reach the student directly — distinct from parentMobile below (the
@@ -282,12 +293,19 @@ model Student {
   isDiscontinued     Boolean   @default(false)
   discontinuedAt     DateTime?
   discontinuedReason String?
+  // Set when an admin marks a 🚩 follow-up as done (POST /students/:id/follow-up). The
+  // flag is otherwise a pure function of the clock, so without this it re-appeared on the
+  // next read. A follow-up suppresses the flag for AGEING_FLAG_THRESHOLD_DAYS — if the
+  // student is still stuck after that, it comes back (see computeStageInfo).
+  lastFollowUpAt     DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
   sessions               Session[]
   formSubmissions        FormSubmission[]
   assessmentAttempts     AssessmentAttempt[]
+  portfolioItems         PortfolioItem[]
+  wishList               StudentWishList?
   counsellorChart        CounsellorChart?
   reports                Report[]
   careerLibraryEntries   CareerLibraryEntry[]
@@ -1034,6 +1052,10 @@ model AssessmentQuestion {
   difficulty    AssessmentDifficulty? // aptitude questions only
   weight        Float                    @default(1)
   correctOption String? // aptitude (MCQ_SINGLE) questions only
+  // Class 11/12 applicability tags (codes from src/common/constants/streams.ts). Both empty
+  // = applies to every student in the cohort. `subStreams` wins over `streams` when set.
+  streams       String[]                 @default([])
+  subStreams    String[]                 @default([])
   createdAt     DateTime                 @default(now())
 
   answers AssessmentAnswer[]
@@ -1107,6 +1129,10 @@ model DomainWeight {
   industry    String
   domain      String // "All Domains" or a specific domain name
   weightSum   Float
+  // Workbook "Decision Confidence" weight (not a measured trait yet); 0 for most rows,
+  // 5-15 on the Defence / Merchant Navy / Entrepreneurship domain rows. Cohort-specific
+  // scoring decides how to use it (Class 9-10 folds it into Emotional Stability).
+  decisionConfidenceWeight Float   @default(0)
   explanation String?
   weights     Json
 
@@ -1355,4 +1381,78 @@ model Report {
 
   @@index([studentId])
   @@map("reports")
+}
+
+// --- Phase 2: Career Library dashboard + student Career Portfolio ---
+
+// Career Library dashboard news feed. Super admin posts/deletes; every logged-in user reads
+// (newest first). `imageUrl` is an http(s) URL, or — until the backend has file storage —
+// a small `data:image/...;base64,` URL (the UI reads an uploaded file that way).
+model CareerNews {
+  id          String   @id @default(cuid())
+  heading     String   @db.VarChar(140)
+  description String
+  link        String
+  imageUrl    String
+  postedAt    DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([postedAt])
+  @@map("career_news")
+}
+
+// "Ask Us": a student's/counsellor's career question. Each one is emailed to the Ask Us
+// inbox (ASK_US_INBOX_EMAIL) with the asker's login email as reply-to; the row is the
+// record of it. `emailSentAt` null = the send failed (kept so nothing is silently lost).
+model AskUsQuestion {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question    String
+  emailSentAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("ask_us_questions")
+}
+
+enum PortfolioCategory {
+  CERTIFICATIONS
+  PROJECTS
+  COMPETITIONS
+  SKILLS
+  ACTIVITIES
+  ACHIEVEMENTS
+}
+
+// One entry on a student's Career Portfolio (text only). `date` is the UI's "Month" picker
+// value, "YYYY-MM", kept as a string.
+model PortfolioItem {
+  id          String            @id @default(cuid())
+  studentId   String
+  student     Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  category    PortfolioCategory
+  title       String            @db.VarChar(80)
+  description String            @default("") @db.VarChar(240)
+  tags        String[]
+  date        String            @db.VarChar(7)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([studentId, category])
+  @@map("portfolio_items")
+}
+
+// The student's two "wish list" career slots on the dashboard. `cardKeys` is always
+// length 2, "" = empty slot; each key is a career-compass card's `cardKey` (see
+// careerCardKey in reports.service.ts) — not a FK, since compass cards aren't rows.
+model StudentWishList {
+  studentId String   @id
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  cardKeys  String[]
+  updatedAt DateTime @updatedAt
+
+  @@map("student_wish_lists")
 }

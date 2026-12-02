@@ -1,6 +1,11 @@
 // Shared weighted Fit-Score helper (Construct PDF: Fit = Σ traitScore × weight).
 // Weights are percentages; `weightSum` normalizes the result to 0-100 so rows whose
-// weights don't total 100 (a few career-domain rows sum to 85-95) aren't under-scored.
+// weights don't total 100 aren't under-scored. That's the 25 Defence / Merchant Navy /
+// Entrepreneurship domain rows: in the workbook they total 100, but 5-15 of it is on
+// "Decision Confidence", which the assessment doesn't measure, so the measured weights
+// sum to 85-95. Class 9-10 folds that weight into Emotional Stability before scoring
+// (DECISION_CONFIDENCE_PROXY_BY_COHORT); for any other cohort the unmeasured share is
+// spread proportionally over the rest.
 
 import { round2 } from "./grading.js";
 import type { TraitKey } from "./types.js";

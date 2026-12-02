@@ -12,12 +12,12 @@ export async function createProjectWizard(req: Request, res: Response): Promise<
 }
 
 export async function listProjects(req: Request, res: Response): Promise<void> {
-  const projects = await projectsService.listProjects(req.query as never);
+  const projects = await projectsService.listProjects(req.query as never, req.user);
   res.status(200).json(projects);
 }
 
 export async function getProject(req: Request, res: Response): Promise<void> {
-  const project = await projectsService.getProjectById(req.params.id as string);
+  const project = await projectsService.getProjectForUser(req.params.id as string, req.user);
   res.status(200).json(project);
 }
 

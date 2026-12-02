@@ -112,6 +112,21 @@ def parse_global_salary(text):
     return num(parts[0]), num(parts[1])
 
 
+# PWC merged these clusters after the workbook was authored; the DB was migrated by
+# prisma/migrations/20261201130000_merge_career_clusters. Applied on export so a
+# re-import from an un-updated workbook doesn't bring the old names back.
+CLUSTER_RENAMES = {
+    "Arts, Design & Creative": "Creative Arts, Design & Media",
+    "Media & Entertainment": "Creative Arts, Design & Media",
+    "Logistics & Maritime": "Mobility, Transportation & Logistics",
+    "Aviation": "Mobility, Transportation & Logistics",
+}
+
+
+def cluster_name(v):
+    return CLUSTER_RENAMES.get(v, v) if v else v
+
+
 AI_GRADE_MAP = {"low": "LOW", "medium": "MEDIUM", "high": "HIGH", "very high": "VERY_HIGH"}
 
 
@@ -121,7 +136,7 @@ def export_career_library(wb):
     skipped = 0
     for row in rows_by_header(ws):
         cluster, industry, domain, job_role = (
-            s(row["Career Cluster"]),
+            cluster_name(s(row["Career Cluster"])),
             s(row["Industry"]),
             s(row["Domain"]),
             s(row["Job Role"]),
@@ -275,7 +290,7 @@ def export_ug_courses(wb):
     ws = wb["UG Courses_IND"]
     out = []
     for row in rows_by_header(ws):
-        course_name, cluster = s(row["Course Name\n(Short)"]), s(row["Career Cluster"])
+        course_name, cluster = s(row["Course Name\n(Short)"]), cluster_name(s(row["Career Cluster"]))
         if not (course_name and cluster):
             continue
         out.append(

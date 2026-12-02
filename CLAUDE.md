@@ -206,6 +206,7 @@ render endpoint; the `Report` model + `PARENT_SUMMARY`/`INSTITUTION_SUMMARY` enu
 are reserved and deliberately unused), and only the student report variant is built. The composite ARI now computes whenever the frontend sends per-question
 `timeTakenMs` on the aptitude answers (accepted and stored since 2026-08-30); without
 timing it stays `null` and is listed in the report's `meta.pending`.
+**Phase 2** (dashboards): `src/modules/career-news/` (Career Library news feed — everyone reads, Super Admin posts/deletes), `src/modules/ask-us/` (`POST /ask-us` for students/counsellors — emails `ASK_US_INBOX_EMAIL` with the asker as reply-to, 5/hour cap) and `src/modules/portfolio/` (student-only `/students/me/portfolio` entries + a two-slot wish list keyed by the report's per-card `cardKey`). `GET /reports/students/:id/summary` is the non-closing report slice for the student dashboard, and a COUNSELLOR login is scoped to students it has a session with on the report/chart routes (`counsellorOwnsStudentParam`) and on `GET /projects`.
 Note the OpenAPI/Swagger spec (`src/config/openapi.ts`) is **hand-maintained** — add a
 `registry.registerPath(...)` there when you add a route. Don't assume any of these exist — check `src/modules/` before
 referencing an endpoint, and see `docs/frontend-integration-guide.md` §13 for the full

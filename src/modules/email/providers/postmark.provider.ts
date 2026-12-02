@@ -35,6 +35,7 @@ export function createPostmarkProvider(): EmailProvider {
         Subject: email.subject,
         HtmlBody: email.html,
         TextBody: email.text,
+        ...(email.replyTo ? { ReplyTo: email.replyTo } : {}),
         ...(env.POSTMARK_MESSAGE_STREAM ? { MessageStream: env.POSTMARK_MESSAGE_STREAM } : {}),
         ...(attachments.length ? { Attachments: attachments } : {}),
       });

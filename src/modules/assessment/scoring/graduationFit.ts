@@ -9,7 +9,8 @@
 import { scoringData } from "./data/store.js";
 import { FIT_BANDS, FIT_QUALIFYING_MIN } from "./config.js";
 import { weightedFit, type TraitScoreMap } from "./fit.js";
-import { gradeByFloor } from "./grading.js";
+import { bandByFloor } from "./grading.js";
+import type { GradeBand } from "./types.js";
 
 export interface GraduationFit {
   clusterHead: string | null;
@@ -22,6 +23,7 @@ export interface GraduationFit {
   fitScore: number;
   level: string;
   meaning: string;
+  parentExplanation?: string | null;
 }
 
 export interface GraduationFitResult {
@@ -29,11 +31,14 @@ export interface GraduationFitResult {
   top3: GraduationFit[]; // best qualifying (>= FIT_QUALIFYING_MIN) options, up to 3
 }
 
-export function scoreGraduationPathways(profile: TraitScoreMap): GraduationFitResult {
+export function scoreGraduationPathways(
+  profile: TraitScoreMap,
+  bands: GradeBand[] = FIT_BANDS
+): GraduationFitResult {
   const ranked = scoringData.graduateStreams
     .map((g): GraduationFit => {
       const fitScore = weightedFit(g.weights, profile);
-      const { level, meaning } = gradeByFloor(fitScore, FIT_BANDS);
+      const { level, meaning, parentExplanation } = bandByFloor(fitScore, bands);
       return {
         clusterHead: g.clusterHead,
         mainStream: g.mainStream,
@@ -45,6 +50,7 @@ export function scoreGraduationPathways(profile: TraitScoreMap): GraduationFitRe
         fitScore,
         level,
         meaning,
+        parentExplanation: parentExplanation ?? null,
       };
     })
     .sort((a, b) => b.fitScore - a.fitScore || a.subStream.localeCompare(b.subStream));

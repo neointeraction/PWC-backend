@@ -34,6 +34,7 @@ export function createResendProvider(): EmailProvider {
         subject: email.subject,
         html: email.html,
         text: email.text,
+        ...(email.replyTo ? { replyTo: email.replyTo } : {}),
         ...(attachments.length ? { attachments } : {}),
       });
 

@@ -75,6 +75,7 @@ interface DomainWeightRow {
   industry: string;
   domain: string;
   weightSum: number;
+  decisionConfidenceWeight?: number;
   explanation: string | null;
   weights: Record<string, number>;
 }
@@ -188,12 +189,19 @@ export async function seedScoringReferenceData(): Promise<void> {
   for (const d of domainWeights) {
     await prisma.domainWeight.upsert({
       where: { industry_domain: { industry: d.industry, domain: d.domain } },
-      update: { cluster: d.cluster, weightSum: d.weightSum, explanation: d.explanation, weights: d.weights },
+      update: {
+        cluster: d.cluster,
+        weightSum: d.weightSum,
+        decisionConfidenceWeight: d.decisionConfidenceWeight ?? 0,
+        explanation: d.explanation,
+        weights: d.weights,
+      },
       create: {
         cluster: d.cluster,
         industry: d.industry,
         domain: d.domain,
         weightSum: d.weightSum,
+        decisionConfidenceWeight: d.decisionConfidenceWeight ?? 0,
         explanation: d.explanation,
         weights: d.weights,
       },

@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../errors/AppError.js";
 import { PUBLIC_PARENT_FORM_TYPES } from "./auth.js";
+import { resolveCounsellorScope } from "../utils/counsellorScope.js";
 
 // Per-record ownership: a STUDENT may only act on their own records; staff (counsellor /
 // admin / super admin) bypass the check. These run AFTER `requireStudentOrStaff` (or, for
@@ -93,6 +94,50 @@ export const ownStudentForm = asyncHandler(async (req, _res, next) => {
   }
   if (ownerUserId !== user.sub) {
     throw new ForbiddenError("You can only access your own records");
+  }
+  next();
+});
+
+// `counsellorId` in the request body (slot add, manual session booking). A COUNSELLOR may
+// only act for their own Counsellor record (linked via Counsellor.userId); admins pass.
+// Must run after a role guard that admits counsellors + admins only (e.g. requireStaff —
+// VIEW_ONLY_ADMIN writes are already rejected globally by blockViewOnlyWrites).
+export const ownCounsellorBody = asyncHandler(async (req, _res, next) => {
+  const user = req.user;
+  if (!user) throw new UnauthorizedError();
+  if (user.role !== "COUNSELLOR") {
+    next();
+    return;
+  }
+  const counsellor = await prisma.counsellor.findUnique({ where: { userId: user.sub }, select: { id: true } });
+  const bodyCounsellorId = String((req.body as { counsellorId?: string }).counsellorId ?? "");
+  if (!counsellor || counsellor.id !== bodyCounsellorId) {
+    throw new ForbiddenError("Counsellors can only manage their own sessions and availability");
+  }
+  next();
+});
+
+// `:studentId` route param, COUNSELLOR scoping: a counsellor may only read/act on a
+// student they have a session with — the same set GET /students returns to them (see
+// resolveCounsellorScope). 404 rather than 403, matching GET /students/:id, so a counsellor
+// can't probe which students exist. Every other caller passes through untouched: admins,
+// students (their own ownership is checked separately), and the headless report-PDF render,
+// which reaches these routes with a report-pdf token and no `req.user` (that token is
+// already bound to one student — see reportPdfAuth.ts). Runs after authentication.
+export const counsellorOwnsStudentParam = asyncHandler(async (req, _res, next) => {
+  if (req.user?.role !== "COUNSELLOR") {
+    next();
+    return;
+  }
+  const counsellorId = await resolveCounsellorScope(req.user);
+  const session = counsellorId
+    ? await prisma.session.findFirst({
+        where: { studentId: String(req.params.studentId), counsellorId },
+        select: { id: true },
+      })
+    : null;
+  if (!session) {
+    throw new NotFoundError("Student not found");
   }
   next();
 });

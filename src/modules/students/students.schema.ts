@@ -3,6 +3,25 @@ import { z } from "zod";
 import { emailSchema, phoneSchema } from "../../common/validators/shared.js";
 import { WORKFLOW_STATUS_ORDER } from "../../common/workflow/workflowStatus.js";
 import { DERIVED_STAGES } from "./studentStage.js";
+import { toStreamCode, toSubStreamCode } from "../../common/constants/streams.js";
+
+// Accepts a stable code or a display label (case-insensitive) and normalises to the code.
+const streamSchema = z.string().trim().transform((v, ctx) => {
+  const code = toStreamCode(v);
+  if (!code) ctx.addIssue({ code: "custom", message: `Unknown stream "${v}"` });
+  return code ?? z.NEVER;
+});
+const subStreamSchema = z.string().trim().transform((v, ctx) => {
+  const code = toSubStreamCode(v);
+  if (!code) ctx.addIssue({ code: "custom", message: `Unknown subStream "${v}"` });
+  return code ?? z.NEVER;
+});
+// Class 11/12 only; pair + class rules are enforced in resolveStreamWrite (service layer).
+const streamFields = {
+  stream: streamSchema.optional(),
+  subStream: subStreamSchema.optional(),
+  firstLanguage: z.string().trim().min(1).max(100).optional(), // Class 11/12 first language, free text
+};
 
 export const workflowStatusSchema = z.enum(
   WORKFLOW_STATUS_ORDER as [WorkflowStatus, ...WorkflowStatus[]]
@@ -25,6 +44,7 @@ export const createStudentSchema = z.object({
   projectId: z.string().cuid(),
   className: z.string().trim().min(1),
   divisionName: z.string().trim().min(1),
+  ...streamFields,
   parentMobile: phoneSchema.optional(),
   parentEmail: emailSchema.optional(),
   fatherWhatsapp: phoneSchema.optional(),
@@ -48,6 +68,7 @@ export const updateStudentSchema = z.object({
   alternateEmail: emailSchema.optional(),
   className: z.string().trim().min(1).optional(),
   divisionName: z.string().trim().min(1).optional(),
+  ...streamFields,
   parentMobile: phoneSchema.optional(),
   parentEmail: emailSchema.optional(),
   fatherWhatsapp: phoneSchema.optional(),
@@ -72,6 +93,7 @@ export type UpdateStudentInput = z.infer<typeof updateStudentSchema>;
 export const updateMyStudentSchema = z.object({
   firstName: z.string().trim().min(1).optional(),
   lastName: z.string().trim().nullable().optional().transform((v) => (v === null ? "" : v)), // ""/null clears it
+  ...streamFields, // Class 11/12, DRAFT only (ignored afterwards, like the name fields)
   whatsappNumber: phoneSchema.optional(),
   alternateMobile: phoneSchema.optional(),
   alternateEmail: emailSchema.optional(),

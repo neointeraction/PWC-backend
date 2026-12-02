@@ -14,6 +14,10 @@ import type {
   WizardCounsellorSlot,
 } from "./projects.schema.js";
 import { fullName } from "../../common/utils/fullName.js";
+import type { AccessTokenPayload } from "../../common/middlewares/auth.js";
+import { resolveCounsellorScope } from "../../common/utils/counsellorScope.js";
+import { resolveStreamWrite } from "../../common/utils/studentStream.js";
+import { isSeniorClass } from "../../common/constants/streams.js";
 
 const projectInclude = {
   language: { select: { id: true, code: true, name: true } },
@@ -23,18 +27,19 @@ const projectInclude = {
 // Just enough of each project's students to run computeStageInfo (see studentStage.ts) and
 // derive whether *any* of them is currently 🚩 flagged (idle too long / missed session) —
 // the list only needs the aggregate boolean, not each student's full stage.
+const flaggedStudentSelect = {
+  workflowStatus: true,
+  createdAt: true,
+  updatedAt: true,
+  isDiscontinued: true,
+  discontinuedAt: true,
+  lastFollowUpAt: true,
+  user: { select: { passwordChangedAt: true } },
+  ...stageRelationsInclude,
+} as const;
+
 const flaggedStudentsInclude = {
-  students: {
-    select: {
-      workflowStatus: true,
-      createdAt: true,
-      updatedAt: true,
-      isDiscontinued: true,
-      discontinuedAt: true,
-      user: { select: { passwordChangedAt: true } },
-      ...stageRelationsInclude,
-    },
-  },
+  students: { select: flaggedStudentSelect },
 } as const;
 
 function hasFlaggedStudent(students: StudentForStage[], now: Date): boolean {
@@ -82,14 +87,44 @@ export async function createProject(input: CreateProjectInput) {
   }
 }
 
-export async function listProjects(query: ListProjectsQuery) {
+// A counsellor's projects: those they're assigned to (ProjectCounsellor) plus any where
+// they have a session with a student — the latter so a project they were unassigned from
+// after booking still shows the students they're carrying. `counsellorId` null (a
+// COUNSELLOR login with no Counsellor row) matches nothing.
+function counsellorProjectWhere(counsellorId: string | null) {
+  const id = counsellorId ?? "";
+  return {
+    OR: [
+      { counsellors: { some: { counsellorId: id } } },
+      { students: { some: { sessions: { some: { counsellorId: id } } } } },
+    ],
+  };
+}
+
+// Admin/staff see every project, and `hasFlaggedStudent` covers all its students. A
+// counsellor sees only their projects (see counsellorProjectWhere), and the 🚩 aggregate
+// only counts *their* students — the same set GET /students scopes them to (a session
+// with them). `_count` stays project-wide.
+export async function listProjects(query: ListProjectsQuery, requestingUser?: AccessTokenPayload) {
+  const counsellorScope = await resolveCounsellorScope(requestingUser);
   const projects = await prisma.project.findMany({
     where: {
       // No status filter → exclude soft-deleted (active + closed). An explicit status
       // (incl. DELETED) filters to exactly that.
       status: query.status ?? { not: "DELETED" },
+      ...(counsellorScope !== undefined ? counsellorProjectWhere(counsellorScope) : {}),
     },
-    include: { ...projectInclude, ...flaggedStudentsInclude },
+    include: {
+      ...projectInclude,
+      ...(counsellorScope !== undefined
+        ? {
+            students: {
+              where: { sessions: { some: { counsellorId: counsellorScope ?? "" } } },
+              select: flaggedStudentSelect,
+            },
+          }
+        : flaggedStudentsInclude),
+    },
     orderBy: { createdAt: "desc" },
   });
   const now = new Date();
@@ -97,6 +132,21 @@ export async function listProjects(query: ListProjectsQuery) {
     ...project,
     hasFlaggedStudent: hasFlaggedStudent(students, now),
   }));
+}
+
+// GET /projects/:id. A counsellor gets 404 (not 403) for a project that isn't theirs —
+// same as GET /students/:id, so they can't probe which projects exist.
+export async function getProjectForUser(id: string, requestingUser?: AccessTokenPayload) {
+  const counsellorScope = await resolveCounsellorScope(requestingUser);
+  if (counsellorScope === undefined) return getProjectById(id);
+  const project = await prisma.project.findFirst({
+    where: { id, ...counsellorProjectWhere(counsellorScope) },
+    include: projectInclude,
+  });
+  if (!project) {
+    throw new NotFoundError("Project not found");
+  }
+  return project;
 }
 
 export async function getProjectById(id: string) {
@@ -216,6 +266,7 @@ interface PendingStudentEmail {
   fatherName: string;
   motherName: string | null;
   tempPassword: string;
+  className: string;
 }
 
 interface StudentSkip {
@@ -323,6 +374,7 @@ export async function createProjectWizard(input: CreateProjectWizardInput) {
         const pendingEmails: PendingStudentEmail[] = [];
         for (const { row: s, index } of validStudents) {
           const { tempPassword, passwordHash } = studentCreds[index]!;
+          const streamData = resolveStreamWrite(s.className, s);
           const user = await tx.user.create({
             data: { email: s.email, passwordHash, role: "STUDENT", firstName: s.firstName, lastName: s.lastName },
           });
@@ -333,6 +385,8 @@ export async function createProjectWizard(input: CreateProjectWizardInput) {
               projectId: project.id,
               className: s.className,
               divisionName: s.divisionName,
+              ...streamData,
+              firstLanguage: isSeniorClass(s.className) ? s.firstLanguage : undefined,
               mobile: s.mobile,
               whatsappNumber: s.whatsappNumber,
               parentMobile: s.parentMobile,
@@ -355,6 +409,7 @@ export async function createProjectWizard(input: CreateProjectWizardInput) {
             fatherName: s.fatherName ?? "",
             motherName: s.motherName ?? null,
             tempPassword,
+            className: s.className,
           });
         }
 
@@ -532,6 +587,7 @@ export async function createProjectWizard(input: CreateProjectWizardInput) {
       // students.service.ts's createStudent for the same pattern.
       sendTemplateEmail(s.email, "WELCOME_STUDENT", {
         studentName: fullName(s),
+        className: s.className,
       })
         .catch((err) => console.error(`[projects] failed to send WELCOME_STUDENT to ${s.email}:`, err))
         .finally(() => {
@@ -546,6 +602,7 @@ export async function createProjectWizard(input: CreateProjectWizardInput) {
         sendEmailBestEffort(s.parentEmail, "WELCOME_PARENT", {
           parentName: s.fatherName || s.motherName || "Parent",
           studentName: fullName(s),
+          className: s.className,
         });
       }
       // No PRE_COUNSELLING_PARENT send here — same as the standalone student-create

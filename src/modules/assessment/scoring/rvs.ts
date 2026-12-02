@@ -5,16 +5,36 @@
 // Each mirror pair is an opposite-construct pair, so a consistent responder rates the
 // two items FAR apart and a contradictory one rates them SIMILARLY. gap = |rawA - rawB|
 // on the raw punched 1-5 responses (never the reverse-converted value — Construct PDF
-// note). Gap -> severity -> penalty; the final score SUMS the penalties from 100
-// (confirmed with PWC: "average" in the source is superseded by "sum" so the Generally
-// Consistent / Inconsistent grade bands are actually reachable).
+// note). Gap -> severity -> per-pair penalty.
+//
+// Final score, exactly as the Construct PDF states it:
+//   1. Each pair scores 100 + its penalty (100 / 95 mild / 90 strong).
+//   2. Base Score = the average of the pair scores.
+//   3. Final Score = Base Score − Contradiction Deduction, where the deduction is set by
+//      the NUMBER of contradicting (mild or strong) pairs: 0 → 0, 1-2 → 5, 3-4 → 25,
+//      5-7 → 45, 8-10 → 65.
+// (An earlier version used 100 − Σ penalties and skipped the count deduction, which let
+// random answering average ~64 and rarely fall below 60.)
 
-import { MIRROR_PAIRS, RVS_BANDS } from "./config.js";
-import { gradeByFloor } from "./grading.js";
+import { MIRROR_PAIRS, RVS_BANDS, type MirrorPair } from "./config.js";
+import { gradeByFloor, round2 } from "./grading.js";
 import type { AnsweredQuestion } from "./types.js";
 
 const MILD_PENALTY = -5;
 const STRONG_PENALTY = -10;
+
+// Construct PDF "Contradiction Numbers → Penalty" table; `min` = fewest contradictions.
+const CONTRADICTION_DEDUCTIONS: readonly { min: number; deduction: number }[] = [
+  { min: 8, deduction: 65 },
+  { min: 5, deduction: 45 },
+  { min: 3, deduction: 25 },
+  { min: 1, deduction: 5 },
+  { min: 0, deduction: 0 },
+];
+
+export function contradictionDeduction(contradictions: number): number {
+  return CONTRADICTION_DEDUCTIONS.find((b) => contradictions >= b.min)!.deduction;
+}
 
 export type PairSeverity = "good" | "acceptable" | "mild" | "strong";
 
@@ -33,7 +53,9 @@ export interface RvsResult {
   score: number; // 0-100
   level: string;
   meaning: string;
-  totalPenalty: number;
+  totalPenalty: number; // Σ per-pair penalties (0 / -5 / -10 each)
+  baseScore: number; // average of the per-pair scores (100 + penalty)
+  contradictionDeduction: number; // from the contradiction-count table
   contradictionCount: number; // pairs with a mild or strong contradiction
   mildCount: number;
   strongCount: number;
@@ -53,7 +75,10 @@ function classify(gap: number): { severity: PairSeverity; penalty: number } {
   return { severity: "strong", penalty: STRONG_PENALTY };
 }
 
-export function computeRvs(answers: AnsweredQuestion[]): RvsResult {
+export function computeRvs(
+  answers: AnsweredQuestion[],
+  mirrorPairs: readonly MirrorPair[] = MIRROR_PAIRS
+): RvsResult {
   const responseByCode = new Map(answers.map((a) => [a.questionCode, toLikert(a.response)]));
 
   const pairs: MirrorPairResult[] = [];
@@ -61,7 +86,7 @@ export function computeRvs(answers: AnsweredQuestion[]): RvsResult {
   let mildCount = 0;
   let strongCount = 0;
 
-  for (const mp of MIRROR_PAIRS) {
+  for (const mp of mirrorPairs) {
     const responseA = responseByCode.get(mp.a);
     const responseB = responseByCode.get(mp.b);
     // Post-submit every question is answered, but skip defensively if a raw value is
@@ -76,7 +101,10 @@ export function computeRvs(answers: AnsweredQuestion[]): RvsResult {
     pairs.push({ code: mp.code, a: mp.a, b: mp.b, responseA, responseB, gap, severity, penalty });
   }
 
-  const score = Math.max(0, Math.min(100, 100 + totalPenalty));
+  const baseScore = pairs.length > 0 ? round2(100 + totalPenalty / pairs.length) : 100;
+  const contradictionCount = mildCount + strongCount;
+  const deduction = contradictionDeduction(contradictionCount);
+  const score = round2(Math.max(0, Math.min(100, baseScore - deduction)));
   const { level, meaning } = gradeByFloor(score, RVS_BANDS);
 
   return {
@@ -84,7 +112,9 @@ export function computeRvs(answers: AnsweredQuestion[]): RvsResult {
     level,
     meaning,
     totalPenalty,
-    contradictionCount: mildCount + strongCount,
+    baseScore,
+    contradictionDeduction: deduction,
+    contradictionCount,
     mildCount,
     strongCount,
     evaluatedPairs: pairs.length,

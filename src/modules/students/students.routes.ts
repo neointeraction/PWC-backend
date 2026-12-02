@@ -109,6 +109,14 @@ studentsRouter.post(
   asyncHandler(studentsController.discontinueStudent)
 );
 
+// Admin follow-up on a 🚩 student marked "Completed" — clears the flag for the ageing window.
+studentsRouter.post(
+  "/:id/follow-up",
+  ...requireAdmin,
+  validate({ params: studentIdParamsSchema }),
+  asyncHandler(studentsController.markFollowUpCompleted)
+);
+
 studentsRouter.post(
   "/:id/reinstate",
   ...requireAdmin,

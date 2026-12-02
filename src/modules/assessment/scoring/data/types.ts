@@ -69,7 +69,8 @@ export interface DomainWeightEntry {
   cluster: string;
   industry: string;
   domain: string; // "All Domains" (industry-wide) or a specific domain name
-  weightSum: number; // 100 for most; a few specific-domain rows sum to 85-95
+  weightSum: number; // 100 for most; 85-95 for the 25 Defence/Merchant Navy/Entrepreneurship rows (rest is unmeasured Decision Confidence)
+  decisionConfidenceWeight: number; // the workbook's Decision Confidence weight (5-15 on those 25 rows, else 0)
   explanation: string | null;
   weights: Partial<Record<TraitKey, number>>;
 }

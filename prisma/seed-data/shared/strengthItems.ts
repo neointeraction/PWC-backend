@@ -23,3 +23,9 @@ export const STRENGTH_ITEMS: { key: string; label: string }[] = [
   },
   { key: "initiative", label: "Taking initiative without being told what to do" },
 ];
+
+// Class 11–12 forms add one row (19 total): academic decision-making confidence.
+export const STRENGTH_ITEMS_11_12: { key: string; label: string }[] = [
+  ...STRENGTH_ITEMS,
+  { key: "academic_decisions", label: "Able to make decisions regarding academics with confidence" },
+];

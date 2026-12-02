@@ -42,6 +42,7 @@ export const DERIVED_STAGES = [
   "ASSESSMENT_PENDING",
   "ASSESSMENT_COMPLETED",
   "SESSION_BOOKED",
+  "SESSION_CANCELLED",
   "SESSION_1_COMPLETED",
   "COUNSELLOR_FEEDBACK_REPORT",
   "SESSION_2_COMPLETED",
@@ -64,6 +65,7 @@ export const STAGE_LABELS: Record<DerivedStage, string> = {
   ASSESSMENT_PENDING: "Assessment Pending",
   ASSESSMENT_COMPLETED: "Assessment Completed",
   SESSION_BOOKED: "Session Booked",
+  SESSION_CANCELLED: "Session Cancelled",
   SESSION_1_COMPLETED: "Session 1 Completed",
   COUNSELLOR_FEEDBACK_REPORT: "Counsellor Feedback Report",
   SESSION_2_COMPLETED: "Session 2 Completed",
@@ -125,6 +127,7 @@ type SessionRow = {
   studentJoinedAt?: Date | null;
   counsellorJoinedAt?: Date | null;
   studentNoShow: boolean;
+  updatedAt?: Date;
 };
 
 export interface StudentForStage {
@@ -133,6 +136,8 @@ export interface StudentForStage {
   updatedAt: Date;
   isDiscontinued: boolean;
   discontinuedAt: Date | null;
+  // Optional so fixtures predating follow-up tracking still type-check (absent = never).
+  lastFollowUpAt?: Date | null;
   formSubmissions: SubmittedForm[];
   assessmentAttempts: AttemptRow[];
   sessions: SessionRow[];
@@ -156,6 +161,7 @@ export const stageRelationsInclude = {
       studentJoinedAt: true,
       counsellorJoinedAt: true,
       studentNoShow: true,
+      updatedAt: true,
     },
   },
 } as const;
@@ -272,6 +278,25 @@ function resolveStage(s: StudentForStage, now: Date): Resolved {
       if (session1 && isSessionLiveCompleted(session1, now)) {
         return { stage: "SESSION_1_COMPLETED", actionable: false, clock: sessionCompletionClock(session1) };
       }
+      // Cancelling a session (student or admin, single or the both-sessions restart) never
+      // moves workflowStatus back, so without this the admin view kept reading "Session
+      // Booked" for a student with nothing booked. A session number whose only rows are
+      // CANCELLED means it needs rebooking; once both are booked again (by student or admin)
+      // this falls through to SESSION_BOOKED on its own. Actionable — the student has to
+      // rebook — and aged from the most recent cancellation.
+      const cancelledWithoutReplacement = (["SESSION_1", "SESSION_2"] as const).filter(
+        (n) =>
+          !findActiveSession(s.sessions, n) &&
+          s.sessions.some((sn) => sn.sessionNumber === n && sn.status === "CANCELLED")
+      );
+      if (cancelledWithoutReplacement.length > 0) {
+        const cancelledAt = latest(
+          s.sessions
+            .filter((sn) => sn.status === "CANCELLED" && cancelledWithoutReplacement.some((n) => n === sn.sessionNumber))
+            .map((sn) => sn.updatedAt ?? null)
+        );
+        return { stage: "SESSION_CANCELLED", actionable: true, clock: cancelledAt ?? s.updatedAt };
+      }
       return { stage: "SESSION_BOOKED", actionable: false, clock: s.updatedAt };
     }
     case "SESSION_1_COMPLETED": {
@@ -345,7 +370,18 @@ export function computeStageInfo(s: StudentForStage, now: Date = new Date()): St
   const missedSession = stage !== "CLOSED" && hasMissedSession(s, now);
   const idle = actionable && ageDays > AGEING_FLAG_THRESHOLD_DAYS;
 
-  const flagReason: FlagReason | null = missedSession ? "MISSED_SESSION" : idle ? "IDLE" : null;
+  // An admin follow-up marked "Completed" clears the flag for the same window the idle
+  // flag allows (AGEING_FLAG_THRESHOLD_DAYS); a student still stuck after that re-flags.
+  const recentlyFollowedUp =
+    s.lastFollowUpAt != null && calendarDaysSince(s.lastFollowUpAt, now) <= AGEING_FLAG_THRESHOLD_DAYS;
+
+  const flagReason: FlagReason | null = recentlyFollowedUp
+    ? null
+    : missedSession
+      ? "MISSED_SESSION"
+      : idle
+        ? "IDLE"
+        : null;
 
   return {
     stage,

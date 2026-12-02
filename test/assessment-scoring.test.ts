@@ -10,8 +10,12 @@ import {
 } from "../src/modules/assessment/scoring/ari.js";
 import { computeAci } from "../src/modules/assessment/scoring/aci.js";
 import { computeOri } from "../src/modules/assessment/scoring/ori.js";
-import { computeRvs } from "../src/modules/assessment/scoring/rvs.js";
-import { MIRROR_PAIRS } from "../src/modules/assessment/scoring/config.js";
+import { computeRvs, contradictionDeduction } from "../src/modules/assessment/scoring/rvs.js";
+import {
+  FLAG_BALANCED_UNDIFFERENTIATED,
+  FLAG_NO_CLEAR_TRAITS,
+  MIRROR_PAIRS,
+} from "../src/modules/assessment/scoring/config.js";
 import { resolveDominantCareerStyle } from "../src/modules/assessment/scoring/dcs.js";
 import { resolveDominantPersonalityStyle } from "../src/modules/assessment/scoring/dps.js";
 import { scoreStreamFit } from "../src/modules/assessment/scoring/streamFit.js";
@@ -80,8 +84,44 @@ describe("RIASEC scoring", () => {
       ...likertTrait("RIASEC", "CONVENTIONAL", [2, 2, 2, 2]),
     ];
     const { flags } = scoreRiasec(answers);
-    expect(flags).toContain("No Strong RIASEC Preference Emerging – recommend qualitative follow-up");
-    expect(flags).toContain("Highly Undifferentiated Profile");
+    expect(flags).toEqual([FLAG_NO_CLEAR_TRAITS, FLAG_BALANCED_UNDIFFERENTIATED]);
+  });
+
+  it("all six traits below 45 -> 'No Clear Traits Emerging, Consider Retest' only", () => {
+    // 20/40 split: all low, but max-min = 20 (not undifferentiated).
+    const answers = [
+      ...likertTrait("RIASEC", "REALISTIC", [1, 1, 1, 1]), // 20%
+      ...likertTrait("RIASEC", "INVESTIGATIVE", [2, 2, 2, 2]), // 40%
+      ...likertTrait("RIASEC", "ARTISTIC", [2, 2, 2, 2]),
+      ...likertTrait("RIASEC", "SOCIAL", [2, 2, 2, 2]),
+      ...likertTrait("RIASEC", "ENTERPRISING", [2, 2, 2, 2]),
+      ...likertTrait("RIASEC", "CONVENTIONAL", [2, 2, 2, 2]),
+    ];
+    expect(scoreRiasec(answers).flags).toEqual(["No Clear Traits Emerging, Consider Retest"]);
+  });
+
+  it("max-min < 15 -> 'Balanced and Undifferentiated Profile' only", () => {
+    const answers = [
+      ...likertTrait("RIASEC", "REALISTIC", [3, 3, 3, 3]), // 60%
+      ...likertTrait("RIASEC", "INVESTIGATIVE", [3, 3, 3, 4]), // 65%
+      ...likertTrait("RIASEC", "ARTISTIC", [3, 3, 3, 4]),
+      ...likertTrait("RIASEC", "SOCIAL", [3, 3, 3, 3]),
+      ...likertTrait("RIASEC", "ENTERPRISING", [3, 3, 4, 4]), // 70% -> range 10
+      ...likertTrait("RIASEC", "CONVENTIONAL", [3, 3, 3, 3]),
+    ];
+    expect(scoreRiasec(answers).flags).toEqual(["Balanced and Undifferentiated Profile"]);
+  });
+
+  it("raises no flag for a differentiated profile with a strong trait", () => {
+    const answers = [
+      ...likertTrait("RIASEC", "REALISTIC", [1, 1, 1, 1]), // 20%
+      ...likertTrait("RIASEC", "INVESTIGATIVE", [5, 5, 5, 5]), // 100%
+      ...likertTrait("RIASEC", "ARTISTIC", [3, 3, 3, 3]),
+      ...likertTrait("RIASEC", "SOCIAL", [3, 3, 3, 3]),
+      ...likertTrait("RIASEC", "ENTERPRISING", [3, 3, 3, 3]),
+      ...likertTrait("RIASEC", "CONVENTIONAL", [3, 3, 3, 3]),
+    ];
+    expect(scoreRiasec(answers).flags).toEqual([]);
   });
 
   it("breaks trait ties by fewer neutrals, then the I>E>S>A>C>R fallback order", () => {
@@ -118,6 +158,51 @@ describe("Big Five scoring", () => {
     ];
     const { scores } = scoreBigFive(answers);
     expect(scores.find((s) => s.trait === "OPENNESS")!.score).toBe(80);
+  });
+
+  it("all five traits below 45 -> 'No Clear Traits Emerging, Consider Retest'", () => {
+    const answers = [
+      ...likertTrait("BIG_FIVE", "OPENNESS", [2, 2, 2, 2]), // 40%
+      ...likertTrait("BIG_FIVE", "CONSCIENTIOUSNESS", [1, 1, 1, 1]), // 20%
+      ...likertTrait("BIG_FIVE", "EXTRAVERSION", [1, 1, 1, 1]),
+      ...likertTrait("BIG_FIVE", "AGREEABLENESS", [1, 1, 1, 1]),
+      ...likertTrait("BIG_FIVE", "EMOTIONAL_STABILITY", [1, 1, 1, 1]),
+    ];
+    // Rank 1 (40) vs rank 2 (20) = 20 apart, so not balanced.
+    expect(scoreBigFive(answers).flags).toEqual(["No Clear Traits Emerging, Consider Retest"]);
+  });
+
+  it("rank 1 and rank 2 within 5 points -> 'Balanced and Undifferentiated Profile'", () => {
+    const answers = [
+      ...likertTrait("BIG_FIVE", "OPENNESS", [4, 4, 4, 4]), // 80%
+      ...likertTrait("BIG_FIVE", "CONSCIENTIOUSNESS", [4, 4, 4, 3]), // 75%
+      ...likertTrait("BIG_FIVE", "EXTRAVERSION", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "AGREEABLENESS", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "EMOTIONAL_STABILITY", [2, 2, 2, 2]),
+    ];
+    expect(scoreBigFive(answers).flags).toEqual(["Balanced and Undifferentiated Profile"]);
+  });
+
+  it("raises no flag when rank 1 leads rank 2 by more than 5 points", () => {
+    const answers = [
+      ...likertTrait("BIG_FIVE", "OPENNESS", [4, 4, 4, 4]), // 80%
+      ...likertTrait("BIG_FIVE", "CONSCIENTIOUSNESS", [4, 4, 3, 3]), // 70%
+      ...likertTrait("BIG_FIVE", "EXTRAVERSION", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "AGREEABLENESS", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "EMOTIONAL_STABILITY", [2, 2, 2, 2]),
+    ];
+    expect(scoreBigFive(answers).flags).toEqual([]);
+  });
+
+  it("returns each label once when both rules fire", () => {
+    const answers = [
+      ...likertTrait("BIG_FIVE", "OPENNESS", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "CONSCIENTIOUSNESS", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "EXTRAVERSION", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "AGREEABLENESS", [2, 2, 2, 2]),
+      ...likertTrait("BIG_FIVE", "EMOTIONAL_STABILITY", [2, 2, 2, 2]),
+    ];
+    expect(scoreBigFive(answers).flags).toEqual([FLAG_NO_CLEAR_TRAITS, FLAG_BALANCED_UNDIFFERENTIATED]);
   });
 });
 
@@ -271,7 +356,7 @@ describe("RVS (internal consistency)", () => {
     expect(rvs.evaluatedPairs).toBe(10);
   });
 
-  it("sums penalties: 5 strong contradictions = 100 - 50 = 50 (Inconsistent)", () => {
+  it("5 strong contradictions: base 95 (avg of 5×100, 5×90) − 45 = 50 (Inconsistent)", () => {
     const m = baseConsistent();
     // MP1..MP5 -> both items equal -> gap 0 -> strong. (MP1-MP5 share no question.)
     for (const p of MIRROR_PAIRS.slice(0, 5)) {
@@ -281,18 +366,21 @@ describe("RVS (internal consistency)", () => {
     const rvs = computeRvs(rvsAnswers(m));
     expect(rvs.strongCount).toBe(5);
     expect(rvs.totalPenalty).toBe(-50);
+    expect(rvs.baseScore).toBe(95);
+    expect(rvs.contradictionDeduction).toBe(45);
     expect(rvs.score).toBe(50);
     expect(rvs.level).toBe("Inconsistent Profile");
   });
 
-  it("penalizes a mild contradiction (gap 1) by 5", () => {
+  it("1 mild contradiction: base 99.5 − 5 = 94.5", () => {
     const m = baseConsistent();
     const first = MIRROR_PAIRS[0]!;
     m[first.a] = 5;
     m[first.b] = 4; // gap 1 -> mild
     const rvs = computeRvs(rvsAnswers(m));
     expect(rvs.mildCount).toBe(1);
-    expect(rvs.score).toBe(95);
+    expect(rvs.baseScore).toBe(99.5);
+    expect(rvs.score).toBe(94.5);
     expect(rvs.level).toBe("Highly Consistent Profile");
   });
 
@@ -304,13 +392,33 @@ describe("RVS (internal consistency)", () => {
     expect(computeRvs(rvsAnswers(m)).score).toBe(100);
   });
 
-  it("clamps at 0 when every pair is a strong contradiction", () => {
+  it("3 mild contradictions: base 98.5 − 25 = 73.5 (Generally Consistent)", () => {
+    const m = baseConsistent();
+    // MP1-MP3 share no question; gap 1 -> mild.
+    for (const p of MIRROR_PAIRS.slice(0, 3)) {
+      m[p.a] = 5;
+      m[p.b] = 4;
+    }
+    const rvs = computeRvs(rvsAnswers(m));
+    expect(rvs.contradictionCount).toBe(3);
+    expect(rvs.score).toBe(73.5);
+    expect(rvs.level).toBe("Generally Consistent Profile");
+  });
+
+  it("bottoms out at 90 − 65 = 25 when every pair is a strong contradiction", () => {
     const m: Record<string, number> = {};
     for (const p of MIRROR_PAIRS) {
       m[p.a] = 5;
       m[p.b] = 5;
     }
-    expect(computeRvs(rvsAnswers(m)).score).toBe(0);
+    const rvs = computeRvs(rvsAnswers(m));
+    expect(rvs.baseScore).toBe(90);
+    expect(rvs.contradictionDeduction).toBe(65);
+    expect(rvs.score).toBe(25);
+  });
+
+  it("maps contradiction counts to the Construct PDF deduction table", () => {
+    expect([0, 1, 2, 3, 4, 5, 7, 8, 10].map(contradictionDeduction)).toEqual([0, 5, 5, 25, 25, 45, 45, 65, 65]);
   });
 });
 
@@ -435,6 +543,45 @@ describe("Career Fit", () => {
   });
 });
 
+describe("Career Fit — Decision Confidence", () => {
+  // Defence / Armed Forces – Officer: 18 measured weights total 95 (Emotional Stability
+  // 25, the other 17 traits 70) + 5 on the unmeasured Decision Confidence.
+  const units: DomainUnit[] = [
+    { cluster: "Defence & Security", industry: "Defence", domain: "Armed Forces – Officer", bestAiResilienceRank: 3 },
+  ];
+  const profile = makeProfile({ EMOTIONAL_STABILITY: 100 }, 50);
+
+  it("folds the Decision Confidence weight into Emotional Stability for Class 9-10", () => {
+    const [fit] = scoreCareerFit(profile, units, "CLASS_9_10").rankedDomains;
+    // (70 × 50 + (25 + 5) × 100) / 100
+    expect(fit!.fitScore).toBe(65);
+  });
+
+  it("leaves Decision Confidence out and normalizes by the measured total for other cohorts", () => {
+    const [fit] = scoreCareerFit(profile, units, "SOME_OTHER_COHORT").rankedDomains;
+    // (70 × 50 + 25 × 100) / 95
+    expect(fit!.fitScore).toBe(63.16);
+  });
+
+  it("uses the measured Decision Confidence score for the Class 11-12 banks", () => {
+    const withDc = { ...profile, DECISION_CONFIDENCE: 80 };
+    const [fit] = scoreCareerFit(withDc, units, "CLASS_11_12_SCIENCE").rankedDomains;
+    // (70 × 50 + 25 × 100 + 5 × 80) / 100
+    expect(fit!.fitScore).toBe(64);
+  });
+
+  it("adds an Emotional Stability weight to Entrepreneurship rows that had none (Class 9-10)", () => {
+    const entre: DomainUnit[] = [
+      { cluster: "Business", industry: "Entrepreneurship", domain: "Startup Founding", bestAiResilienceRank: 3 },
+    ];
+    const low = scoreCareerFit(makeProfile({ EMOTIONAL_STABILITY: 0 }, 50), entre, "CLASS_9_10").rankedDomains[0]!;
+    const high = scoreCareerFit(makeProfile({ EMOTIONAL_STABILITY: 100 }, 50), entre, "CLASS_9_10").rankedDomains[0]!;
+    // Startup Founding: 85 measured + 15 Decision Confidence -> ES weight 15 of 100.
+    expect(low.fitScore).toBe(42.5);
+    expect(high.fitScore).toBe(57.5);
+  });
+});
+
 describe("Graduation Pathways", () => {
   it("scores every graduate stream at 100 for an all-100 profile", () => {
     const { ranked, top3 } = scoreGraduationPathways(makeProfile({}, 100));
@@ -499,9 +646,9 @@ describe("scoreAssessment (full attempt)", () => {
     expect(report.reliability.ari.ari).toBeNull();
     expect(report.reliability.ari.dc).toBe(100);
     // Uniform "Agree" (4) on every Likert item -> each mirror pair has gap 0 (both 4)
-    // -> all strong contradictions -> RVS floors at 0. Uniform answering is exactly
+    // -> all strong contradictions -> base 90 − 65 = 25. Uniform answering is exactly
     // what internal-consistency checks are meant to flag.
-    expect(report.reliability.rvs.score).toBe(0);
+    expect(report.reliability.rvs.score).toBe(25);
     expect(report.reliability.rvs.level).toBe("Inconsistent Profile");
     expect(report.meta.pending).not.toContain("rvs");
     // Graduation Pathways always computes; Career Fit computes when domainUnits given.

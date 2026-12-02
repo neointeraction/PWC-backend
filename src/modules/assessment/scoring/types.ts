@@ -20,7 +20,8 @@ export type TraitKey =
   | "SPATIAL"
   | "LEARNING_VELOCITY"
   | "UNCERTAINTY_TOLERANCE"
-  | "AUTONOMY_PREFERENCE";
+  | "AUTONOMY_PREFERENCE"
+  | "DECISION_CONFIDENCE"; // measured only in the Class 11 & 12 bank
 
 export type Layer = "RIASEC" | "BIG_FIVE" | "APTITUDE" | "COGNITIVE";
 
@@ -57,6 +58,7 @@ export interface GradeBand {
   min: number; // inclusive lower bound; bands checked high-to-low
   level: string;
   meaning: string;
+  parentExplanation?: string; // student/parent-friendly wording (Class 11 & 12 bands)
 }
 
 export interface GradedValue {

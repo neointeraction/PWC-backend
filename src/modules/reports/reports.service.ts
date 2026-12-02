@@ -23,6 +23,18 @@ function domainKey(...parts: (string | null | undefined)[]): string {
   return parts.map((p) => (p ?? "").trim().toLowerCase()).join("|");
 }
 
+// Stable, opaque identity for a Career Compass card, so the student's wish list (see the
+// portfolio module) can point at a card even though cards aren't rows. Industry + domain +
+// job role, normalized like domainKey; deliberately excludes the cluster, whose name has
+// been renamed before (cluster merges) — saved wish lists must survive that.
+export function careerCardKey(card: {
+  industry?: string | null;
+  domain?: string | null;
+  representativeCareer?: { jobRole?: string | null } | null;
+}): string {
+  return domainKey(card.industry, card.domain, card.representativeCareer?.jobRole);
+}
+
 // A counsellor-added job role reads exactly like a computed one on the report, plus a
 // flag the frontend uses to badge/explain it — see mergeCounsellorJobRoles below.
 type CareerCompassCard = DomainFit & { addedByCounsellor: boolean };
@@ -372,6 +384,8 @@ export async function assembleStudentAssessmentReport(studentId: string) {
       workflowStatus: student.workflowStatus,
       institute: student.project?.name ?? null,
       class: student.className,
+      stream: student.stream,
+      subStream: student.subStream,
       division: student.divisionName,
       project: student.project?.name ?? null,
     },
@@ -388,7 +402,11 @@ export async function assembleStudentAssessmentReport(studentId: string) {
       aptitude: report.aptitude,
       cognitive: report.cognitive,
     },
-    careerCompass, // top6Domains (+ representative careers) + top3Industries, or null — counsellor-added job roles take priority seats
+    // top6Domains (+ representative careers) + top3Industries, or null — counsellor-added job
+    // roles take priority seats. Each top-6 card also carries `cardKey` (see careerCardKey).
+    careerCompass: careerCompass
+      ? { ...careerCompass, top6Domains: careerCompass.top6Domains.map((c) => ({ ...c, cardKey: careerCardKey(c) })) }
+      : careerCompass,
     streamFit, // { top3, ranked }
     graduationPathways, // { top3, ranked }
     reliability: report.reliability, // { ari, aci, ori, rvs }
@@ -409,6 +427,61 @@ export async function assembleStudentAssessmentReport(studentId: string) {
       // Report sections still awaiting client sign-off in the engine (e.g. composite ARI).
       pending: report.meta?.pending ?? [],
     },
+  };
+}
+
+// Compact, read-only slice of the student report for the student dashboard. Unlike
+// GET /students/:id/assessment, fetching this never closes the case: the student's own
+// fetch of the *full* report is the "report delivered" trigger (STUDENT_PARENT_FEEDBACK
+// -> CLOSED, see markReportDeliveredToStudent), and a dashboard that loads on every visit
+// mustn't fire it. Built from assembleStudentAssessmentReport, so it matches the full
+// report exactly (incl. counsellor-edited chart tables). Before the student has an
+// assessment result it returns `available: false` with empty sections instead of 404, so
+// the dashboard can render a "not ready yet" state from a single call.
+export async function getStudentReportSummary(studentId: string) {
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: { id: true, workflowStatus: true },
+  });
+  if (!student) {
+    throw new NotFoundError("Student not found");
+  }
+
+  const hasResult = await prisma.assessmentResult.findFirst({
+    where: { attempt: { studentId } },
+    select: { id: true },
+  });
+  if (!hasResult) {
+    return {
+      studentId: student.id,
+      workflowStatus: student.workflowStatus,
+      available: false,
+      finalized: false,
+      accepted: false,
+      acceptedAt: null,
+      assessmentSubmittedAt: null,
+      championProfile: null,
+      topIndustries: [],
+      topCareers: [],
+      topStreams: [],
+      topGraduationPathways: [],
+    };
+  }
+
+  const report = await assembleStudentAssessmentReport(studentId);
+  return {
+    studentId: student.id,
+    workflowStatus: student.workflowStatus,
+    available: true,
+    finalized: report.meta.finalized,
+    accepted: report.accepted,
+    acceptedAt: report.acceptedAt,
+    assessmentSubmittedAt: report.meta.assessmentSubmittedAt,
+    championProfile: report.championProfile,
+    topIndustries: report.careerCompass?.top3Industries ?? [],
+    topCareers: report.careerCompass?.top6Domains ?? [],
+    topStreams: report.streamFit?.top3 ?? [],
+    topGraduationPathways: report.graduationPathways?.top3 ?? [],
   };
 }
 

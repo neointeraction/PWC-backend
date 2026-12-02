@@ -1,15 +1,18 @@
 import { z } from "zod";
+import { isSeniorClass } from "../../../common/constants/streams.js";
 import { TEXT_SIGN_OFF, SUPPORT_EMAIL, heading, paragraph, renderLayout, signOff } from "./layout.js";
 import { EXPLORE_TOGETHER_HTML } from "./welcome-student.js";
 
 export const welcomeParentDataSchema = z.object({
   parentName: z.string().trim().min(1),
   studentName: z.string().trim().min(1),
+  className: z.string().trim().optional(),
 });
 export type WelcomeParentData = z.infer<typeof welcomeParentDataSchema>;
 
 export function renderWelcomeParentEmail(data: WelcomeParentData) {
-  const { parentName, studentName } = data;
+  const { parentName, studentName, className } = data;
+  const senior = isSeniorClass(className);
 
   const body = [
     paragraph(`Hi ${parentName},`),
@@ -33,7 +36,7 @@ export function renderWelcomeParentEmail(data: WelcomeParentData) {
       <li><strong>The Career Profile Assessment:</strong> Once both pre-counselling forms are submitted, ${studentName} will take the online Career Profile Assessment.</li>
       <li><strong>1-on-1 Mentoring Sessions (We strongly encourage you to attend):</strong>
         <ul style="margin:8px 0 0;padding-left:20px;list-style-type:circle;">
-          <li><strong>Session 1:</strong> The counsellor and ${studentName} will identify suitable 10+2 streams and shortlist <strong>6 career paths</strong>. Afterward, you will review these together at home and narrow them down to <strong>2 top choices</strong>.</li>
+          <li><strong>Session 1:</strong> The counsellor and ${studentName} will identify ${senior ? "suitable graduation paths" : "suitable 10+2 streams"} and shortlist <strong>6 career paths</strong>. Afterward, you will review these together at home and narrow them down to <strong>2 top choices</strong>.</li>
           <li><strong>Session 2:</strong> Together with the same counsellor, we will build a clear, step-by-step career and educational roadmap around those <strong>2 selected careers</strong>.</li>
         </ul>
       </li>

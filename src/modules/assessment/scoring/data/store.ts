@@ -94,6 +94,7 @@ export async function loadScoringReferenceData(): Promise<void> {
       industry: r.industry,
       domain: r.domain,
       weightSum: r.weightSum,
+      decisionConfidenceWeight: r.decisionConfidenceWeight,
       explanation: r.explanation,
       weights: r.weights as Partial<Record<TraitKey, number>>,
     })),

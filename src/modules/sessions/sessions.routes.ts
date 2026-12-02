@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../common/utils/asyncHandler.js";
 import { validate } from "../../common/middlewares/validate.js";
 import { requireStaff, requireAdmin, requireStudentOrStaff } from "../../common/middlewares/auth.js";
-import { ownSessionParam, ownStudentParam } from "../../common/middlewares/ownership.js";
+import { ownCounsellorBody, ownSessionParam, ownStudentParam } from "../../common/middlewares/ownership.js";
 import * as sessionsController from "./sessions.controller.js";
 import {
   addSlotsBodySchema,
@@ -31,7 +31,9 @@ export const sessionsRouter = Router();
 // Slot inventory. The bulk import is the one-time upload at project creation; add/delete
 // maintain it afterward (e.g. a counsellor assigned to the project later needs availability).
 sessionsRouter.post("/slots/import", ...requireAdmin, validate({ body: importSlotsBodySchema }), asyncHandler(sessionsController.importSlots));
-sessionsRouter.post("/slots", ...requireAdmin, validate({ body: addSlotsBodySchema }), asyncHandler(sessionsController.addSlots));
+// Add = admin for any counsellor, or a counsellor for their own availability ("Update My
+// Availability") on a project they're assigned to (addSlots checks the assignment).
+sessionsRouter.post("/slots", ...requireStaff, validate({ body: addSlotsBodySchema }), ownCounsellorBody, asyncHandler(sessionsController.addSlots));
 sessionsRouter.get("/slots", ...requireStaff, validate({ query: listSlotsQuerySchema }), asyncHandler(sessionsController.listSlots));
 sessionsRouter.delete("/slots/:id", ...requireAdmin, validate({ params: slotIdParamsSchema }), asyncHandler(sessionsController.deleteSlot));
 
@@ -72,8 +74,10 @@ sessionsRouter.get(
   asyncHandler(sessionsController.getCounsellorMyStudents)
 );
 
-// Manual creation = admin; oversight list = staff; detail = staff, or the session's own student
-sessionsRouter.post("/", ...requireAdmin, validate({ body: createSessionBodySchema }), asyncHandler(sessionsController.createSession));
+// Manual creation = admin, or a counsellor assigning a student into one of their own open
+// slots (see createSessionManually's counsellor restrictions); oversight list = staff;
+// detail = staff, or the session's own student
+sessionsRouter.post("/", ...requireStaff, validate({ body: createSessionBodySchema }), ownCounsellorBody, asyncHandler(sessionsController.createSession));
 sessionsRouter.get("/", ...requireStaff, validate({ query: listSessionsQuerySchema }), asyncHandler(sessionsController.listSessions));
 sessionsRouter.get(
   "/:id",

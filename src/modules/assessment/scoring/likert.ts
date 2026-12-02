@@ -21,7 +21,8 @@ function asLikert(response: number | string | null, code: string): number {
 export function scoreLikertTrait(
   layer: Layer,
   trait: TraitKey,
-  questions: AnsweredQuestion[]
+  questions: AnsweredQuestion[],
+  reverseKeyed: ReadonlySet<string> = REVERSE_KEYED_CODES
 ): TraitScore {
   if (questions.length === 0) {
     throw new Error(`No questions found for trait ${trait}`);
@@ -31,7 +32,7 @@ export function scoreLikertTrait(
   for (const q of questions) {
     const raw = asLikert(q.response, q.questionCode);
     if (raw === 3) neutralCount += 1;
-    sum += REVERSE_KEYED_CODES.has(q.questionCode) ? 6 - raw : raw;
+    sum += reverseKeyed.has(q.questionCode) ? 6 - raw : raw;
   }
   const score = round2((sum / (questions.length * LIKERT_MAX_PER_QUESTION)) * 100);
   const { level, meaning } = gradeByFloor(score, TRAIT_GRADE_BANDS[layer]);
@@ -43,7 +44,8 @@ export function scoreLikertTrait(
 export function scoreLikertLayer(
   layer: Layer,
   traits: TraitKey[],
-  answers: AnsweredQuestion[]
+  answers: AnsweredQuestion[],
+  reverseKeyed: ReadonlySet<string> = REVERSE_KEYED_CODES
 ): TraitScore[] {
   const byTrait = new Map<TraitKey, AnsweredQuestion[]>();
   for (const a of answers) {
@@ -52,5 +54,5 @@ export function scoreLikertLayer(
     list.push(a);
     byTrait.set(a.trait, list);
   }
-  return traits.map((trait) => scoreLikertTrait(layer, trait, byTrait.get(trait) ?? []));
+  return traits.map((trait) => scoreLikertTrait(layer, trait, byTrait.get(trait) ?? [], reverseKeyed));
 }

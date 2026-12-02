@@ -2,7 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../common/utils/asyncHandler.js";
 import { validate } from "../../common/middlewares/validate.js";
 import { requireStaff, requireStudent, requireSuperAdmin } from "../../common/middlewares/auth.js";
-import { ownStudentParam } from "../../common/middlewares/ownership.js";
+import { counsellorOwnsStudentParam, ownStudentParam } from "../../common/middlewares/ownership.js";
 import { authenticateReportRead } from "../../common/middlewares/reportPdfAuth.js";
 import * as controller from "./counsellor-chart.controller.js";
 import {
@@ -46,6 +46,7 @@ counsellorChartRouter.get(
   "/students/:studentId",
   validate({ params: studentIdParamsSchema }),
   authenticateReportRead,
+  counsellorOwnsStudentParam,
   asyncHandler(controller.getCounsellorChart)
 );
 
@@ -55,6 +56,7 @@ counsellorChartRouter.get(
   "/students/:studentId/pdf",
   ...requireStaff,
   validate({ params: studentIdParamsSchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(controller.downloadCounsellorChartPdf)
 );
 
@@ -64,6 +66,7 @@ counsellorChartRouter.put(
   "/students/:studentId",
   ...requireStaff,
   validate({ params: studentIdParamsSchema, body: putCounsellorChartBodySchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(controller.updateCounsellorChart)
 );
 
@@ -73,6 +76,7 @@ counsellorChartRouter.post(
   "/students/:studentId/finalize",
   ...requireStaff,
   validate({ params: studentIdParamsSchema, body: finalizeCounsellorChartBodySchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(controller.finalizeCounsellorChart)
 );
 
@@ -97,6 +101,7 @@ counsellorChartRouter.post(
   "/students/:studentId/mirror-pair-amendments",
   ...requireStaff,
   validate({ params: studentIdParamsSchema, body: amendmentBodySchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(controller.applyMirrorPairAmendment)
 );
 
@@ -105,5 +110,6 @@ counsellorChartRouter.delete(
   "/students/:studentId/mirror-pair-amendments/:questionCode",
   ...requireStaff,
   validate({ params: amendmentParamsSchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(controller.revertMirrorPairAmendment)
 );

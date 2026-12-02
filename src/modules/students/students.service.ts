@@ -9,6 +9,7 @@ import type { AccessTokenPayload } from "../../common/middlewares/auth.js";
 import { advanceWorkflowStatus } from "../../common/workflow/workflowStatus.js";
 import { sendTemplateEmail } from "../email/email.service.js";
 import { buildFormLink } from "../../common/utils/links.js";
+import { resolveCounsellorScope } from "../../common/utils/counsellorScope.js";
 import {
   computeStageInfo,
   reportStageLabel,
@@ -23,6 +24,9 @@ import type {
   UpdateStudentInput,
 } from "./students.schema.js";
 import { fullName } from "../../common/utils/fullName.js";
+import { resolveStreamWrite } from "../../common/utils/studentStream.js";
+import { cohortForClassName } from "../../common/utils/studentCohort.js";
+import { isSeniorClass, streamLabel, subStreamLabel } from "../../common/constants/streams.js";
 
 const studentInclude = {
   user: {
@@ -43,18 +47,7 @@ function generateTempPassword(): string {
 }
 
 // A counsellor only ever sees students they've had a session booked with — not every
-// student in a project they're assigned to. Resolves the caller's Counsellor.id from the
-// access token's User.id; null means the token belongs to no Counsellor row (shouldn't
-// happen for a COUNSELLOR-role token, but scopes to "nothing" rather than "everything" if
-// it ever does).
-async function resolveCounsellorScope(requestingUser?: AccessTokenPayload): Promise<string | null | undefined> {
-  if (requestingUser?.role !== "COUNSELLOR") return undefined;
-  const counsellor = await prisma.counsellor.findUnique({
-    where: { userId: requestingUser.sub },
-    select: { id: true },
-  });
-  return counsellor?.id ?? null;
-}
+// student in a project they're assigned to. See resolveCounsellorScope (common/utils).
 
 // Fire-and-forget: email failures never fail student creation (same pattern as
 // sessions.service.ts's sendEmailBestEffort — no persisted notification log).
@@ -89,6 +82,7 @@ async function assertProjectExists(projectId: string) {
 
 export async function createStudent(input: CreateStudentInput) {
   await assertProjectExists(input.projectId);
+  const streamData = resolveStreamWrite(input.className, input);
 
   // Bulk imports may carry the temp password in the sheet; otherwise generate one.
   // Either way mustChangePassword defaults to true, so it's changed at first login.
@@ -114,6 +108,8 @@ export async function createStudent(input: CreateStudentInput) {
           projectId: input.projectId,
           className: input.className,
           divisionName: input.divisionName,
+          ...streamData,
+          firstLanguage: isSeniorClass(input.className) ? input.firstLanguage : undefined,
           mobile: input.mobile,
           whatsappNumber: input.whatsappNumber,
           alternateMobile: input.alternateMobile,
@@ -138,6 +134,7 @@ export async function createStudent(input: CreateStudentInput) {
     // mail", so send order matters here, unlike other best-effort sends in this file.
     sendTemplateEmail(student.user.email, "WELCOME_STUDENT", {
       studentName: fullName(student.user),
+      className: student.className,
     })
       .catch((err) => console.error(`[students] failed to send WELCOME_STUDENT to ${student.user.email}:`, err))
       .finally(() => {
@@ -153,6 +150,7 @@ export async function createStudent(input: CreateStudentInput) {
       sendEmailBestEffort(student.parentEmail, "WELCOME_PARENT", {
         parentName: student.fatherName || student.motherName || "Parent",
         studentName: fullName(student.user),
+        className: student.className,
       });
     }
 
@@ -293,20 +291,31 @@ export async function getStudentByUserId(userId: string) {
     throw new NotFoundError("No student profile is linked to this account");
   }
   const withStage = attachStageInfo(student, new Date());
-  // Cohort isn't stored per-student yet (single active cohort today); surface the active
-  // cohort code so the frontend can request the right form/assessment bank.
-  const cohort = await prisma.cohort.findFirst({
-    where: { isActive: true },
-    orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+  // Cohort follows the student's class (11/12 → CLASS_11_12, else CLASS_9_10); surface it
+  // so the frontend can request the right pre-counselling form. The assessment bank is
+  // resolved server-side (see resolveStudentAssessmentCohort), so the frontend may omit `cohort`.
+  const cohort = await prisma.cohort.findUnique({
+    where: { code: cohortForClassName(student.className) },
     select: { code: true, name: true },
   });
-  return { ...withStage, cohort };
+  return {
+    ...withStage,
+    streamLabel: streamLabel(student.stream),
+    subStreamLabel: subStreamLabel(student.subStream),
+    cohort,
+  };
 }
 
 export async function updateStudent(id: string, input: UpdateStudentInput) {
   const existing = await getStudentById(id); // 404 if missing
 
-  const { firstName, lastName, ...studentFields } = input;
+  const { firstName, lastName, stream, subStream, ...otherFields } = input;
+  // A class change out of 11/12 clears the pair; a stream write is checked against the
+  // class the student will have after this update.
+  const studentFields = {
+    ...otherFields,
+    ...resolveStreamWrite(input.className ?? existing.className, { stream, subStream }, existing),
+  };
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -338,12 +347,12 @@ export async function updateStudent(id: string, input: UpdateStudentInput) {
 // field equal to the current value is also skipped, so a no-op writes nothing. The stage
 // is read inside the transaction so the check and the User write see the same row.
 export async function updateMyStudent(userId: string, input: UpdateMyStudentInput) {
-  const { firstName, lastName, ...studentFields } = input;
+  const { firstName, lastName, stream, subStream, ...studentFields } = input;
   try {
     await prisma.$transaction(async (tx) => {
       const student = await tx.student.findUnique({
         where: { userId },
-        select: { id: true, workflowStatus: true, user: { select: { firstName: true, lastName: true } } },
+        select: { id: true, workflowStatus: true, className: true, stream: true, subStream: true, user: { select: { firstName: true, lastName: true } } },
       });
       if (!student) {
         throw new NotFoundError("No student profile is linked to this account");
@@ -358,8 +367,15 @@ export async function updateMyStudent(userId: string, input: UpdateMyStudentInpu
         }
       }
 
-      if (Object.keys(studentFields).length > 0) {
-        await tx.student.update({ where: { id: student.id }, data: studentFields });
+      // Stream/sub-stream: same DRAFT-only rule as the name — ignored (not rejected) after.
+      const streamData =
+        student.workflowStatus === "DRAFT"
+          ? resolveStreamWrite(student.className, { stream, subStream }, student)
+          : {};
+
+      const data = { ...studentFields, ...streamData };
+      if (Object.keys(data).length > 0) {
+        await tx.student.update({ where: { id: student.id }, data });
       }
     });
   } catch (err) {
@@ -395,6 +411,9 @@ export async function confirmProfile(id: string) {
   const existing = await getStudentById(id);
   if (existing.workflowStatus !== "DRAFT") {
     throw new ConflictError("Profile has already been confirmed");
+  }
+  if (isSeniorClass(existing.className) && (!existing.stream || !existing.subStream)) {
+    throw new BadRequestError("Select your stream and sub-stream before confirming your profile");
   }
   await advanceWorkflowStatus(prisma, id, "PROFILE_COMPLETED");
   const student = await getStudentById(id);
@@ -439,6 +458,14 @@ export async function discontinueStudent(id: string, reason: string | undefined)
     where: { id },
     data: { isDiscontinued: true, discontinuedAt: new Date(), discontinuedReason: reason ?? null },
   });
+  return getStudentById(id);
+}
+
+// Admin marked a 🚩 follow-up as done — records when, which suppresses the flag for the
+// ageing window (see computeStageInfo). Repeatable: each follow-up restarts the window.
+export async function markFollowUpCompleted(id: string) {
+  await getStudentById(id);
+  await prisma.student.update({ where: { id }, data: { lastFollowUpAt: new Date() } });
   return getStudentById(id);
 }
 

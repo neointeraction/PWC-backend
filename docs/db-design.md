@@ -210,6 +210,8 @@ Extends `User` (role=STUDENT).
 | workflowStatus | `WorkflowStatus` enum | see lifecycle below |
 | isDiscontinued | Boolean | dropped out of the project mid-way; default `false` — see below |
 | discontinuedAt | DateTime? | set when `isDiscontinued` flips true, cleared on reinstate |
+| firstLanguage | String? | Class 11/12 only, free text (e.g. "English"). Optional; pre-fills the First Language row of the pre-counselling academic-record table. |
+| stream, subStream | String? | Class 11/12 only. Stable codes (`SCIENCE`/`PCM`, …) from `src/common/constants/streams.ts`; null for Class 9/10 and for legacy 11/12 rows not yet prompted. Pair validity + class rules enforced in the service layer (`resolveStreamWrite`), not the DB, so new sub-streams need no migration. Editable by the student only while `DRAFT` |
 | discontinuedReason | String? | optional free-text reason from `POST /students/{id}/discontinue` |
 
 Earlier revisions of this schema had a single `parentName` field (matching the
@@ -289,8 +291,20 @@ can join late, any time up to the scheduled end (resolved decision E).
 
 ### `CareerCluster` / `CareerIndustry` / `CareerDomain` — career taxonomy
 Admin-managed 3-level classification hierarchy (Cluster → Industry → Domain), seeded from the
-workbook's distinct values (13 clusters / 43 industries / 571 domains) and editable via the
-`/api/v1/career-taxonomy/*` endpoints. A `CareerLibraryEntry` points at its leaf `CareerDomain`.
+workbook's distinct values (originally 13 clusters / 43 industries / 571 domains) and editable
+via the `/api/v1/career-taxonomy/*` endpoints. A `CareerLibraryEntry` points at its leaf
+`CareerDomain`.
+
+**Cluster merge (2026-12-01, PWC):** "Arts, Design & Creative" + "Media & Entertainment" →
+"Creative Arts, Design & Media", and "Logistics & Maritime" + "Aviation" → "Mobility,
+Transportation & Logistics" — **11 live clusters** now. Data migration
+`20261201130000_merge_career_clusters` renamed the first cluster of each pair in place, moved the
+second's industries under it and soft-deleted the emptied one; industries/domains/job roles
+(and so Career Fit scores, which key on industry + domain) are unchanged. Cluster names are also
+copied as text in `ug_courses.careerCluster`, `domain_weights.cluster`, saved
+`assessment_results.report` snapshots and counsellor-chart JSON tables — the migration
+rewrote those too, and the seed JSON + export scripts (`CLUSTER_RENAMES`) carry the new names.
+The "Aviation" *industry* keeps its name.
 
 | Model | Key fields | Notes |
 |---|---|---|
@@ -626,8 +640,9 @@ submit. Trait % scoring, grading bands, tie-breaks and profile flags per the Ass
 Tool Construct; Dominant Career Style (top-3 RIASEC → 1 of 120 codes) and Dominant
 Personality Style (top-2 Big Five → 1 of 20 codes); Stream Fit (weighted match against
 Class 11&12 sub-streams); and the reliability measures (Difficulty Consistency, ACI,
-ORI, RVS); Stream Fit; Graduation Pathways; and Career Fit. RVS uses the confirmed "sum"
-aggregation (`100 − Σ per-pair penalties`) so the grade bands are reachable.
+ORI, RVS); Stream Fit; Graduation Pathways; and Career Fit. RVS follows the Construct PDF
+literally: Base Score = average of the per-pair scores (100 / 95 / 90), minus a deduction
+set by the number of contradicting pairs (0 / 5 / 25 / 45 / 65).
 
 **Reference/weightage data is DB-backed, not compiled into the app.** The trait
 definitions, DCS/DPS style lookups, and Stream/Domain/Graduate-Stream weight tables —
@@ -652,8 +667,9 @@ loads the cache before each test file runs instead. `AssessmentTraitDefinition.k
 
 Career Fit ranks at the **domain** level: the workbook's "Domain Wtg" sheet is keyed by
 `(industry, domain)` — 40 industries carry a single "All Domains" row, while Defence /
-Merchant Navy / Entrepreneurship enumerate specific domains (a few of those rows sum to
-85-95, so the engine normalizes by weight total). Each career-library domain resolves its
+Merchant Navy / Entrepreneurship enumerate specific domains. Those 25 rows total 100 in the
+workbook, but 5-15 of that sits on "Decision Confidence", which the assessment doesn't
+measure, so their measured weights sum to 85-95 and the engine normalizes by that total. Each career-library domain resolves its
 weights as exact `(industry, domain)` → industry "All Domains" → industry average. The
 top 6 industries' best domains become the career cards, one representative career each
 (highest AI-resilience). Graduation Pathways applies the same weighted method to the
@@ -661,7 +677,7 @@ top 6 industries' best domains become the career cards, one representative caree
 sign-off**: only Time-Consistency + composite ARI (need per-question timing). See the
 "unresolved" list below.
 
-- `AssessmentQuestion`: `cohort, section` (`AssessmentSection`: RIASEC / BIG_FIVE /
+- `AssessmentQuestion`: `streams String[]`, `subStreams String[]` (default `[]`) — Class 11/12 applicability tags; both empty = applies to all, `subStreams` takes precedence over `streams`. `cohort, section` (`AssessmentSection`: RIASEC / BIG_FIVE /
   APTITUDE / COGNITIVE), `questionCode, fieldKey, questionText, format`
   (`AssessmentQuestionFormat`: LIKERT_5 / MCQ_SINGLE), `options` (Json, MCQ_SINGLE only),
   `trait, traitCode` (e.g. "REALISTIC"/"R1", "NUMERICAL"/"NR1"), `difficulty`
@@ -752,6 +768,16 @@ variants aren't built. See `docs/pending-items.md` §1.3.
 | type | `ReportType` enum | STUDENT_CAREER_PATH / PARENT_SUMMARY / INSTITUTION_SUMMARY |
 | fileUrl | String | object storage location |
 | generatedAt | DateTime | |
+
+### Phase 2 — `CareerNews`, `AskUsQuestion`, `PortfolioItem`, `StudentWishList`
+Added by migration `…_phase2_news_askus_portfolio` (additive only).
+
+| Model | Key fields | Notes |
+|---|---|---|
+| `CareerNews` (`career_news`) | `heading` (≤140), `description`, `link`, `imageUrl`, `postedAt`, `createdById?` | Career Library dashboard feed. `createdById` → `User`, `SET NULL` on delete. `imageUrl` holds an http(s) URL or a small base64 data URL (no object storage yet) — move to storage + URL when it exists. Index on `postedAt`. |
+| `AskUsQuestion` (`ask_us_questions`) | `userId` (FK, cascade), `question`, `emailSentAt?`, `createdAt` | Record of each Ask Us question; the email to the inbox is the real delivery. `emailSentAt` null = the send failed. Index `(userId, createdAt)` backs the 5-per-hour limit. |
+| `PortfolioItem` (`portfolio_items`) | `studentId` (FK, cascade), `category` (`PortfolioCategory`), `title` ≤80, `description` ≤240, `tags[]`, `date` (`"YYYY-MM"` string) | One row per Career Portfolio entry. `PortfolioCategory` = CERTIFICATIONS / PROJECTS / COMPETITIONS / SKILLS / ACTIVITIES / ACHIEVEMENTS (the API exposes them lowercase). Index `(studentId, category)`. |
+| `StudentWishList` (`student_wish_lists`) | `studentId` (PK + FK, cascade), `cardKeys[]` | Always two entries, `""` = empty. Each is a career-compass card's `cardKey` (`industry\|domain\|jobRole`, lower-cased) — **not** a FK, since compass cards are computed/persisted JSON, not rows. The cluster is deliberately left out of the key so cluster renames/merges don't orphan saved wish lists. |
 
 ## Deliberate scope gaps (not modeled yet)
 

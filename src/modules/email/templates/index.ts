@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { InlineImage } from "../providers/email-provider.js";
+import { askUsQuestionDataSchema, renderAskUsQuestionEmail } from "./ask-us-question.js";
 import { feedbackRequestParentDataSchema, renderFeedbackRequestParentEmail } from "./feedback-request-parent.js";
 import {
   loginCredentialsCounsellorDataSchema,
@@ -94,6 +95,9 @@ export const emailTemplateRegistry = {
   FEEDBACK_STUDENT_PENDING_REMINDER_PARENT: reminders.FEEDBACK_STUDENT_PENDING_REMINDER_PARENT,
   FEEDBACK_PARENT_PENDING_REMINDER_STUDENT: reminders.FEEDBACK_PARENT_PENDING_REMINDER_STUDENT,
   FEEDBACK_PARENT_PENDING_REMINDER_PARENT: reminders.FEEDBACK_PARENT_PENDING_REMINDER_PARENT,
+
+  // Not in either source sheet: the Ask Us inbox notification (reply-to = the asker).
+  ASK_US_QUESTION: { schema: askUsQuestionDataSchema, render: renderAskUsQuestionEmail },
 } as const;
 
 export type EmailTemplateKey = keyof typeof emailTemplateRegistry;

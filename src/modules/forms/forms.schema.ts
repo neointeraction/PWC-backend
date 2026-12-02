@@ -24,10 +24,15 @@ export const studentFormStatusParamsSchema = z.object({
 });
 export type StudentFormStatusParams = z.infer<typeof studentFormStatusParamsSchema>;
 
-export const getFormTemplateQuerySchema = z.object({
-  cohort: z.string().trim().min(1),
-  version: z.coerce.number().int().positive().optional(),
-});
+// `cohort` is optional: omitted, it's derived from the student's class — via the route's
+// `:studentId`, or `studentId` here for the template fetch (parents have no login, so
+// the public parent link passes the student id). One of the two is required.
+export const getFormTemplateQuerySchema = z
+  .object({
+    cohort: z.string().trim().min(1).optional(),
+    studentId: z.string().cuid().optional(),
+    version: z.coerce.number().int().positive().optional(),
+  });
 export type GetFormTemplateQuery = z.infer<typeof getFormTemplateQuerySchema>;
 
 const formAnswerInputSchema = z.object({
@@ -36,7 +41,7 @@ const formAnswerInputSchema = z.object({
 });
 
 export const saveFormAnswersBodySchema = z.object({
-  cohort: z.string().trim().min(1),
+  cohort: z.string().trim().min(1).optional(),
   version: z.coerce.number().int().positive().optional(),
   answers: z.array(formAnswerInputSchema).min(1),
 });

@@ -32,6 +32,9 @@ export const COGNITIVE_TRAITS: TraitKey[] = [
   "AUTONOMY_PREFERENCE",
 ];
 
+// Class 11 & 12 adds a fourth cognitive trait (Decision Confidence, 3 items).
+export const COGNITIVE_TRAITS_11_12: TraitKey[] = [...COGNITIVE_TRAITS, "DECISION_CONFIDENCE"];
+
 export const TRAITS_BY_LAYER: Record<Layer, TraitKey[]> = {
   RIASEC: RIASEC_TRAITS,
   BIG_FIVE: BIG_FIVE_TRAITS,
@@ -101,7 +104,7 @@ export const TIEBREAK_ORDER: Record<Layer, TraitKey[]> = {
   RIASEC: ["INVESTIGATIVE", "ENTERPRISING", "SOCIAL", "ARTISTIC", "CONVENTIONAL", "REALISTIC"],
   BIG_FIVE: ["OPENNESS", "CONSCIENTIOUSNESS", "EXTRAVERSION", "AGREEABLENESS", "EMOTIONAL_STABILITY"],
   APTITUDE: ["LOGICAL", "NUMERICAL", "VERBAL", "SPATIAL"],
-  COGNITIVE: ["LEARNING_VELOCITY", "UNCERTAINTY_TOLERANCE", "AUTONOMY_PREFERENCE"],
+  COGNITIVE: ["LEARNING_VELOCITY", "UNCERTAINTY_TOLERANCE", "AUTONOMY_PREFERENCE", "DECISION_CONFIDENCE"],
 };
 
 // --- Per-layer trait grade bands (Construct PDF "Now classify each trait as") ---
@@ -134,11 +137,16 @@ export const TRAIT_GRADE_BANDS: Record<Layer, GradeBand[]> = {
 };
 
 // --- Profile flags (Construct PDF "To Note" comments) ---
-export const RIASEC_FLAG_ALL_LOW =
-  "No Strong RIASEC Preference Emerging – recommend qualitative follow-up";
-export const RIASEC_FLAG_UNDIFFERENTIATED = "Highly Undifferentiated Profile";
-export const BIG_FIVE_FLAG_ALL_LOW = "Stress Vulnerability – Flag for Counsellor Attention";
-export const BIG_FIVE_FLAG_BALANCED = "Balanced Personality Profile, Low Differentiation";
+// The trigger rules stay per-layer (see riasec.ts / bigfive.ts), but PWC reclassified the
+// four labels into two shared ones under the Tie-break & edge-case rule:
+//   - RIASEC all-low  + Big Five all-low          -> "No Clear Traits Emerging, Consider Retest"
+//   - RIASEC max-min < 15 + Big Five rank1-2 <= 5 -> "Balanced and Undifferentiated Profile"
+export const FLAG_NO_CLEAR_TRAITS = "No Clear Traits Emerging, Consider Retest";
+export const FLAG_BALANCED_UNDIFFERENTIATED = "Balanced and Undifferentiated Profile";
+export const RIASEC_FLAG_ALL_LOW = FLAG_NO_CLEAR_TRAITS;
+export const RIASEC_FLAG_UNDIFFERENTIATED = FLAG_BALANCED_UNDIFFERENTIATED;
+export const BIG_FIVE_FLAG_ALL_LOW = FLAG_NO_CLEAR_TRAITS;
+export const BIG_FIVE_FLAG_BALANCED = FLAG_BALANCED_UNDIFFERENTIATED;
 
 // --- Reliability index grade bands ---
 
@@ -202,3 +210,143 @@ export const ORI_BANDS: TimeBand[] = [
   { minMinutes: 0, maxMinutes: 15, level: "Very Low Reliability", meaning: "Highly unreliable" },
   { minMinutes: 61, maxMinutes: Number.POSITIVE_INFINITY, level: "Very Low Reliability", meaning: "Strong validity concern" },
 ];
+
+// --- Decision Confidence proxy (Career Fit) ---
+// The workbook's Domain weights put 5-15 on "Decision Confidence", which the assessment
+// doesn't measure. Per cohort, that weight is folded into a measured trait instead
+// (confirmed with PWC for Class 9-10: Emotional Stability). Cohorts not listed here keep
+// the workbook weights as-is: the unmeasured share is left out and the remaining weights
+// are normalized by their own total (see weightedFit).
+export const DECISION_CONFIDENCE_PROXY_BY_COHORT: Record<string, TraitKey> = {
+  CLASS_9_10: "EMOTIONAL_STABILITY",
+};
+
+// --- Class 11 & 12 bands (Class 11 & 12 Assessment Tool Construct PDF) ---
+
+// ORI completion-time benchmark for the 87-question assessment (whole minutes).
+export const ORI_BANDS_11_12: TimeBand[] = [
+  { minMinutes: 33, maxMinutes: 43, level: "High Reliability", meaning: "Ideal completion behaviour" },
+  { minMinutes: 27, maxMinutes: 32, level: "Moderate Reliability", meaning: "Slightly fast" },
+  { minMinutes: 44, maxMinutes: 52, level: "Moderate Reliability", meaning: "Slightly slow" },
+  { minMinutes: 20, maxMinutes: 26, level: "Low Reliability", meaning: "Likely rushed" },
+  { minMinutes: 53, maxMinutes: 65, level: "Low Reliability", meaning: "Excessively slow" },
+  { minMinutes: 0, maxMinutes: 19, level: "Very Low Reliability", meaning: "Highly unreliable" },
+  { minMinutes: 66, maxMinutes: Number.POSITIVE_INFINITY, level: "Very Low Reliability", meaning: "Strong validity concern" },
+];
+
+// Stream Alignment (current stream, stream fit and graduation pathways).
+export const STREAM_ALIGNMENT_BANDS: GradeBand[] = [
+  {
+    min: 75,
+    level: "Aligned",
+    meaning: "Student profile matches the stream chosen",
+    parentExplanation:
+      "Your natural strengths and interests line up well with your current stream. This is a strong foundation to build your career direction on.",
+  },
+  {
+    min: 60,
+    level: "Fairly Aligned",
+    meaning: "Reasonable match, just need to work on few aspects",
+    parentExplanation:
+      "Overall, you're on the right track. A few areas could use some extra attention or skill-building, but your stream is a good fit for you.",
+  },
+  {
+    min: 45,
+    level: "Worth Exploring",
+    meaning: "Possibility of conflict or misalignment between interest and stream; needs deeper discussion",
+    parentExplanation:
+      "Your profile shows a mix of signals, some things point toward your current stream, others suggest different strengths. This isn't a problem, it just means we should talk it through together to understand what's really working for you.",
+  },
+  {
+    min: 0,
+    level: "Needs Deeper Conversation",
+    meaning: "Trait profile significantly conflicts with the chosen stream",
+    parentExplanation:
+      "Your natural strengths seem to point in a different direction from your current stream. This doesn't mean anything went wrong, it's common and very fixable at this stage. Let's use the session to explore what might genuinely suit you better.",
+  },
+];
+
+// Career Fit grading for Class 11 & 12 (adds the student/parent explanation).
+export const CAREER_FIT_BANDS_11_12: GradeBand[] = [
+  {
+    min: 75,
+    level: "Strong Fit",
+    meaning: "Strong point",
+    parentExplanation:
+      "This career draws directly on what comes naturally to you. Your strengths and interests line up closely with what this path demands a genuinely strong option to consider.",
+  },
+  {
+    min: 60,
+    level: "Good Fit",
+    meaning: "With skill training, will do well",
+    parentExplanation:
+      "You have a solid foundation for this career. With some focused skill building and experience, you're well positioned to do well here.",
+  },
+  {
+    min: 0,
+    level: "Explore with Guidance",
+    meaning: "Consider with due diligence",
+    parentExplanation:
+      "This career appears in your results, but the fit isn't as strong on paper. That doesn't rule it out passion and effort matter too but it's worth discussing with your counsellor to understand the gaps and what it would take to pursue it well.",
+  },
+];
+
+// --- Per-bank scoring keys ---
+// The question bank differs by cohort, so the question-code-based keys do too. Class 9 & 10
+// (the exports above) is the default; the Class 11 & 12 banks (one per stream, bank codes
+// "CLASS_11_12_SCIENCE" / "_COMMERCE" / "_HUMANITIES") share the 87-question structure below
+// — source: "Class 1112 Assessment Tool Questionnaire" PDFs (Mirror Pairs / Reverse Keyed
+// summaries). 11/12 also reverse-keys six RIASEC items and measures Decision Confidence.
+export interface ScoringKeys {
+  reverseKeyed: ReadonlySet<string>;
+  mirrorPairs: readonly MirrorPair[];
+  cognitiveTraits: TraitKey[];
+  // True when Decision Confidence is a measured trait (no proxy folding in Career Fit).
+  decisionConfidenceMeasured: boolean;
+  oriBands: TimeBand[];
+  alignmentBands: GradeBand[]; // stream fit + graduation pathways grading
+  careerFitBands: GradeBand[];
+}
+
+export const SCORING_KEYS_9_10: ScoringKeys = {
+  reverseKeyed: REVERSE_KEYED_CODES,
+  mirrorPairs: MIRROR_PAIRS,
+  cognitiveTraits: COGNITIVE_TRAITS,
+  decisionConfidenceMeasured: false,
+  oriBands: ORI_BANDS,
+  alignmentBands: FIT_BANDS,
+  careerFitBands: FIT_BANDS,
+};
+
+const REVERSE_KEYED_CODES_11_12: ReadonlySet<string> = new Set([
+  "Q4", "Q9", "Q14", "Q19", "Q24", "Q29", // RIASEC (R, I, A, S, E, C)
+  "Q34", "Q35", // Openness
+  "Q39", "Q40", // Conscientiousness
+  "Q44", "Q45", // Extraversion
+  "Q49", "Q50", // Agreeableness
+  "Q54", "Q55", // Emotional Stability
+  "Q78", "Q81", "Q84", "Q87", // Learning Velocity, Uncertainty Tolerance, Autonomy, Decision Confidence
+]);
+
+const MIRROR_PAIRS_11_12: readonly MirrorPair[] = (
+  [
+    ["Q2", "Q4"], ["Q7", "Q9"], ["Q11", "Q14"], ["Q17", "Q19"], ["Q21", "Q24"],
+    ["Q27", "Q29"], ["Q31", "Q35"], ["Q32", "Q34"], ["Q36", "Q40"], ["Q37", "Q39"],
+    ["Q41", "Q45"], ["Q42", "Q44"], ["Q46", "Q50"], ["Q47", "Q49"], ["Q51", "Q55"],
+    ["Q52", "Q54"], ["Q76", "Q78"], ["Q79", "Q81"], ["Q82", "Q84"], ["Q85", "Q87"],
+  ] as const
+).map(([a, b], i) => ({ code: `MP${i + 1}`, a, b }));
+
+export const SCORING_KEYS_11_12: ScoringKeys = {
+  reverseKeyed: REVERSE_KEYED_CODES_11_12,
+  mirrorPairs: MIRROR_PAIRS_11_12,
+  cognitiveTraits: COGNITIVE_TRAITS_11_12,
+  decisionConfidenceMeasured: true,
+  oriBands: ORI_BANDS_11_12,
+  alignmentBands: STREAM_ALIGNMENT_BANDS,
+  careerFitBands: CAREER_FIT_BANDS_11_12,
+};
+
+export function scoringKeysFor(cohort: string | undefined): ScoringKeys {
+  return cohort?.startsWith("CLASS_11_12") ? SCORING_KEYS_11_12 : SCORING_KEYS_9_10;
+}

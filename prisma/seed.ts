@@ -9,7 +9,10 @@ import { seedScoringReferenceData } from "./seed-scoring.js";
 import { feedbackParentQuestions } from "./seed-data/forms/feedbackParent.js";
 import { feedbackStudentQuestions } from "./seed-data/forms/feedbackStudent.js";
 import { preCounsellingParentQuestions } from "./seed-data/forms/preCounsellingParent.js";
+import { preCounsellingParent1112Questions } from "./seed-data/forms/preCounsellingParent1112.js";
+import { preCounsellingStudent1112Questions } from "./seed-data/forms/preCounsellingStudent1112.js";
 import { preCounsellingStudentQuestions } from "./seed-data/forms/preCounsellingStudent.js";
+import { bank11to12, class11to12AssessmentBanks, STREAMS_11_12 } from "./seed-data/assessment/class11to12.js";
 import { seedAssessmentQuestions, seedFormTemplate } from "./seed-questions.js";
 
 const prisma = new PrismaClient();
@@ -40,11 +43,16 @@ async function seedSuperAdmin(): Promise<void> {
 
 async function seedCohorts(): Promise<void> {
   // Read-only lookup for cohort dropdowns. `code` matches the cohort strings used across
-  // the app's cohort-scoped content. Only Class 9-10 exists today.
+  // the app's cohort-scoped content. Class 9-10 and Class 11-12.
   await prisma.cohort.upsert({
     where: { code: "CLASS_9_10" },
     update: { name: "Class 9 & 10" },
     create: { code: "CLASS_9_10", name: "Class 9 & 10", displayOrder: 1 },
+  });
+  await prisma.cohort.upsert({
+    where: { code: "CLASS_11_12" },
+    update: { name: "Class 11 & 12" },
+    create: { code: "CLASS_11_12", name: "Class 11 & 12", displayOrder: 2 },
   });
 }
 
@@ -67,9 +75,14 @@ async function main(): Promise<void> {
   await seedLanguages();
   await seedFormTemplate(prisma, "PRE_COUNSELLING_STUDENT", preCounsellingStudentQuestions);
   await seedFormTemplate(prisma, "PRE_COUNSELLING_PARENT", preCounsellingParentQuestions);
+  await seedFormTemplate(prisma, "PRE_COUNSELLING_STUDENT", preCounsellingStudent1112Questions, "CLASS_11_12");
+  await seedFormTemplate(prisma, "PRE_COUNSELLING_PARENT", preCounsellingParent1112Questions, "CLASS_11_12");
   await seedFormTemplate(prisma, "FEEDBACK_STUDENT", feedbackStudentQuestions);
   await seedFormTemplate(prisma, "FEEDBACK_PARENT", feedbackParentQuestions);
   await seedAssessmentQuestions(prisma, class9to10AssessmentQuestions);
+  for (const stream of STREAMS_11_12) {
+    await seedAssessmentQuestions(prisma, class11to12AssessmentBanks[stream], bank11to12(stream));
+  }
   await seedScoringReferenceData();
   await seedCareerLibraryData(prisma);
   await seedCareerLibraryNormalization(prisma);

@@ -36,7 +36,8 @@ export async function sendTemplateEmail(
   // Caller-supplied attachments (e.g. a rendered report PDF) — separate from the
   // template's own render output since attachment bytes are produced by the caller,
   // not baked into the HTML/text template.
-  attachments?: EmailAttachment[]
+  attachments?: EmailAttachment[],
+  options?: { replyTo?: string }
 ): Promise<SendEmailResult & { subject: string; provider: string }> {
   const entry = emailTemplateRegistry[templateKey];
   const parsed = entry.schema.safeParse(data);
@@ -53,6 +54,7 @@ export async function sendTemplateEmail(
     text: rendered.text,
     inlineImages: rendered.inlineImages,
     attachments,
+    replyTo: options?.replyTo,
   });
 
   return { ...result, subject: rendered.subject, provider: provider.name };

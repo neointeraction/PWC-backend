@@ -1,13 +1,15 @@
 import type { FormType } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { NotFoundError } from "../../common/errors/AppError.js";
+import { FEEDBACK_COHORT } from "../../common/utils/studentCohort.js";
 import {
   computeCounsellorOverall,
   computeStudentFeedback,
   parseScale,
 } from "./feedback.scoring.js";
 
-const COHORT = "CLASS_9_10";
+// Feedback forms are shared across cohorts (see FEEDBACK_COHORT).
+const COHORT = FEEDBACK_COHORT;
 
 interface LoadedForm {
   submitted: boolean;

@@ -17,9 +17,14 @@
 // highest AI-resilience as the tiebreak.
 
 import { scoringData } from "./data/store.js";
-import { FIT_BANDS, FIT_QUALIFYING_MIN } from "./config.js";
+import {
+  DECISION_CONFIDENCE_PROXY_BY_COHORT,
+  FIT_BANDS,
+  FIT_QUALIFYING_MIN,
+  scoringKeysFor,
+} from "./config.js";
 import { weightedFit, type TraitScoreMap } from "./fit.js";
-import { gradeByFloor } from "./grading.js";
+import { bandByFloor } from "./grading.js";
 import type { TraitKey } from "./types.js";
 
 const ALL_DOMAINS = "All Domains";
@@ -55,6 +60,7 @@ export interface DomainFit {
   fitScore: number;
   level: string;
   meaning: string;
+  parentExplanation?: string | null;
   bestAiResilienceRank: number;
   representativeCareer: RepresentativeCareer | null; // filled by the service for top 6
 }
@@ -82,13 +88,33 @@ interface ResolvedWeights {
   weightSum: number;
 }
 
-function buildWeightLookup() {
+// The trait a cohort's Decision Confidence weight is folded into, or null to leave it out.
+function decisionConfidenceProxy(cohort: string | undefined): TraitKey | null {
+  return (cohort && DECISION_CONFIDENCE_PROXY_BY_COHORT[cohort]) || null;
+}
+
+function buildWeightLookup(cohort?: string) {
+  const proxy = decisionConfidenceProxy(cohort);
+  const dcMeasured = scoringKeysFor(cohort).decisionConfidenceMeasured;
   const specific = new Map<string, ResolvedWeights>(); // `${industry}||${domain}`
   const allDomains = new Map<string, ResolvedWeights>(); // industry -> "All Domains"
   const perIndustryRows = new Map<string, ResolvedWeights[]>();
 
   for (const row of scoringData.domainWeights) {
-    const rw: ResolvedWeights = { weights: row.weights, weightSum: row.weightSum };
+    let rw: ResolvedWeights = { weights: row.weights, weightSum: row.weightSum };
+    const dc = row.decisionConfidenceWeight ?? 0;
+    if (dcMeasured && dc > 0) {
+      // Class 11 & 12 measures Decision Confidence directly, so it keeps its own weight.
+      rw = {
+        weights: { ...row.weights, DECISION_CONFIDENCE: dc },
+        weightSum: row.weightSum + dc,
+      };
+    } else if (proxy && dc > 0) {
+      rw = {
+        weights: { ...row.weights, [proxy]: (row.weights[proxy] ?? 0) + dc },
+        weightSum: row.weightSum + dc,
+      };
+    }
     if (row.domain === ALL_DOMAINS) {
       allDomains.set(row.industry, rw);
     } else {
@@ -132,14 +158,18 @@ function resolveWeights(
 
 // --- scoring -----------------------------------------------------------------
 
-export function scoreCareerFit(profile: TraitScoreMap, domainUnits: DomainUnit[]): CareerFitResult {
-  const weights = buildWeightLookup();
+export function scoreCareerFit(
+  profile: TraitScoreMap,
+  domainUnits: DomainUnit[],
+  cohort?: string
+): CareerFitResult {
+  const weights = buildWeightLookup(cohort);
   const rankedDomains: DomainFit[] = [];
   for (const unit of domainUnits) {
     const rw = resolveWeights(weights, unit.industry, unit.domain);
     if (!rw) continue; // industry not in the weight table (shouldn't happen)
     const fitScore = weightedFit(rw.weights, profile, rw.weightSum);
-    const { level, meaning } = gradeByFloor(fitScore, FIT_BANDS);
+    const { level, meaning, parentExplanation } = bandByFloor(fitScore, scoringKeysFor(cohort).careerFitBands);
     rankedDomains.push({
       cluster: unit.cluster,
       industry: unit.industry,
@@ -147,6 +177,7 @@ export function scoreCareerFit(profile: TraitScoreMap, domainUnits: DomainUnit[]
       fitScore,
       level,
       meaning,
+      parentExplanation: parentExplanation ?? null,
       bestAiResilienceRank: unit.bestAiResilienceRank,
       representativeCareer: null,
     });
@@ -183,6 +214,7 @@ export function scoreCareerFit(profile: TraitScoreMap, domainUnits: DomainUnit[]
     fitScore: d.fitScore,
     level: d.level,
     meaning: d.meaning,
+    parentExplanation: d.parentExplanation,
     streamRequirement: "", // filled in by buildReport from the career library (needs a DB lookup)
   }));
 

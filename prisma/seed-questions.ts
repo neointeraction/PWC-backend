@@ -12,12 +12,13 @@ export type SeedFormType = "PRE_COUNSELLING_STUDENT" | "PRE_COUNSELLING_PARENT" 
 export async function seedFormTemplate(
   prisma: PrismaClient,
   formType: SeedFormType,
-  questions: FormQuestionSeed[]
+  questions: FormQuestionSeed[],
+  cohort: string = COHORT
 ): Promise<void> {
   const template = await prisma.formTemplate.upsert({
-    where: { formType_cohort_version: { formType, cohort: COHORT, version: 1 } },
+    where: { formType_cohort_version: { formType, cohort, version: 1 } },
     update: {},
-    create: { formType, cohort: COHORT, version: 1 },
+    create: { formType, cohort, version: 1 },
   });
 
   for (const q of questions) {
@@ -52,16 +53,17 @@ export async function seedFormTemplate(
     });
   }
 
-  console.log(`Seeded ${questions.length} questions for ${formType} (cohort ${COHORT})`);
+  console.log(`Seeded ${questions.length} questions for ${formType} (cohort ${cohort})`);
 }
 
 export async function seedAssessmentQuestions(
   prisma: PrismaClient,
-  questions: AssessmentQuestionSeed[]
+  questions: AssessmentQuestionSeed[],
+  cohort: string = COHORT
 ): Promise<void> {
   for (const q of questions) {
     await prisma.assessmentQuestion.upsert({
-      where: { cohort_fieldKey: { cohort: COHORT, fieldKey: q.fieldKey } },
+      where: { cohort_fieldKey: { cohort, fieldKey: q.fieldKey } },
       update: {
         section: q.section,
         order: q.order,
@@ -77,7 +79,7 @@ export async function seedAssessmentQuestions(
         correctOption: q.correctOption,
       },
       create: {
-        cohort: COHORT,
+        cohort,
         section: q.section,
         order: q.order,
         displayOrder: q.displayOrder,
@@ -95,5 +97,5 @@ export async function seedAssessmentQuestions(
     });
   }
 
-  console.log(`Seeded ${questions.length} assessment questions (cohort ${COHORT})`);
+  console.log(`Seeded ${questions.length} assessment questions (cohort ${cohort})`);
 }

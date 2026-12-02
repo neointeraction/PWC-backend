@@ -155,8 +155,9 @@ export async function seedCareerLibraryData(prisma: PrismaClient): Promise<void>
 
   // Build the taxonomy (Cluster → Industry → Domain) from the rows' classification columns.
   // Raw (untrimmed) values are used as keys so the distinct sets match the migration's backfill
-  // (13 clusters / 43 industries / 571 domains). Domain names repeat across industries, so a
-  // domain is keyed by (industryId, name), not name alone.
+  // (originally 13 clusters / 43 industries / 571 domains; 11 clusters since the 2026-12-01
+  // cluster merge — see migration 20261201130000_merge_career_clusters). Domain names repeat
+  // across industries, so a domain is keyed by (industryId, name), not name alone.
   const clusterNames = [...new Set(careerLibrary.map((r) => r.cluster))];
   await prisma.careerCluster.createMany({ data: clusterNames.map((name) => ({ name })) });
   const clusterId = new Map(

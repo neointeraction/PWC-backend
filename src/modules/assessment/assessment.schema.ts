@@ -1,14 +1,21 @@
 import { z } from "zod";
 
+// `cohort` is optional when a student is in scope (a student login, or staff passing
+// `studentId`): it's then derived from the student's class. Staff without `studentId`
+// must pass it.
 export const listAssessmentQuestionsQuerySchema = z.object({
-  cohort: z.string().trim().min(1),
+  cohort: z.string().trim().min(1).optional(),
   section: z.enum(["RIASEC", "BIG_FIVE", "APTITUDE", "COGNITIVE"]).optional(),
+  // Staff only: scope the bank to this student's stream (a STUDENT login is always scoped
+  // to themselves and this is ignored).
+  studentId: z.string().cuid().optional(),
 });
 export type ListAssessmentQuestionsQuery = z.infer<typeof listAssessmentQuestionsQuerySchema>;
 
 export const startAttemptBodySchema = z.object({
   studentId: z.string().cuid(),
-  cohort: z.string().trim().min(1),
+  // Optional: derived from the student's class when omitted.
+  cohort: z.string().trim().min(1).optional(),
 });
 export type StartAttemptBody = z.infer<typeof startAttemptBodySchema>;
 

@@ -33,6 +33,9 @@ import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { emailRouter } from "./modules/email/email.routes.js";
 import { docsRouter } from "./modules/docs/docs.routes.js";
 import { scriBandGuidanceRouter } from "./modules/scri-band-guidance/scri-band-guidance.routes.js";
+import { careerNewsRouter } from "./modules/career-news/career-news.routes.js";
+import { askUsRouter } from "./modules/ask-us/ask-us.routes.js";
+import { portfolioRouter } from "./modules/portfolio/portfolio.routes.js";
 import { formatResponseDates } from "./common/middlewares/formatDates.js";
 
 export function createApp(): Express {
@@ -61,6 +64,8 @@ export function createApp(): Express {
   // write (non-GET). Mounted after /auth so login/refresh/logout/change-password still work.
   app.use(blockViewOnlyWrites);
 
+  // Before studentsRouter so "/students/me/portfolio" isn't swallowed by "/students/:id".
+  app.use("/api/v1/students/me/portfolio", portfolioRouter);
   app.use("/api/v1/students", studentsRouter);
   app.use("/api/v1/counsellors", counsellorsRouter);
   app.use("/api/v1/admins", adminsRouter);
@@ -76,6 +81,8 @@ export function createApp(): Express {
   app.use("/api/v1/languages", languagesRouter);
   app.use("/api/v1/sessions", sessionsRouter);
   app.use("/api/v1/scri-band-guidance", scriBandGuidanceRouter);
+  app.use("/api/v1/career-news", careerNewsRouter);
+  app.use("/api/v1/ask-us", askUsRouter);
   app.use("/api/v1/email", emailRouter);
   app.use("/docs", docsRouter);
 

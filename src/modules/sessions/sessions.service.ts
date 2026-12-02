@@ -1,7 +1,7 @@
 import type { CancellationReason, Prisma, SessionNumber, SessionStatus, WorkflowStatus } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../common/errors/AppError.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../common/errors/AppError.js";
 import { handlePrismaError } from "../../common/utils/prismaErrors.js";
 import { advanceWorkflowStatus, assertWorkflowStageAtLeast, WORKFLOW_STATUS_ORDER } from "../../common/workflow/workflowStatus.js";
 import { formatDisplayDate } from "../../common/utils/dateFormat.js";
@@ -531,6 +531,7 @@ export async function bookSessions(studentId: string, input: BookSessionsBody) {
   });
 
   sendSessionScheduledEmails(session1);
+  sendSessionScheduledEmails(session2);
   // SESSION_DETAILS_PARENT (with join links) is still a manual POST /email/send call,
   // not sent here — the counsellor's meetingLink (session.counsellor.meetingLink) is
   // already resolvable the moment the counsellor is assigned, so there's no "populated
@@ -541,6 +542,39 @@ export async function bookSessions(studentId: string, input: BookSessionsBody) {
 
 // --- Admin manual creation (edge cases outside self-service booking) ---
 
+// When an admin books a student at a time the counsellor already has an availability
+// slot for, that slot must be claimed (BOOKED + linked) — otherwise it stays OPEN beside
+// the new session, showing up as a duplicate "not booked" row on the admin schedule and
+// still being offered to students for self-service booking. A time with no slot at all
+// stays allowed (an admin booking outside the uploaded inventory).
+async function claimMatchingSlot(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  counsellorId: string,
+  date: string,
+  startTime: string
+) {
+  const slot = await tx.counsellorSlot.findUnique({
+    where: { counsellorId_slotDate_startTime: { counsellorId, slotDate: toDate(date), startTime } },
+  });
+
+  // A reactivated CANCELLED row should already have released its slot, but never leave
+  // this session linked to a slot at a different time.
+  const previous = await tx.counsellorSlot.findUnique({ where: { sessionId } });
+  if (previous && previous.id !== slot?.id) {
+    await tx.counsellorSlot.update({ where: { id: previous.id }, data: { status: "OPEN", sessionId: null } });
+  }
+
+  if (!slot || slot.sessionId === sessionId) return;
+  const claim = await tx.counsellorSlot.updateMany({
+    where: { id: slot.id, status: "OPEN" },
+    data: { status: "BOOKED", sessionId },
+  });
+  if (claim.count !== 1) {
+    throw new ConflictError("That slot is already booked for this counsellor — please pick another time");
+  }
+}
+
 // `@@unique([studentId, sessionNumber])` means a CANCELLED session's row is still
 // occupying that slot — a plain create() 409s forever after a cancellation, with no
 // way back in, contradicting the documented "Admin cancels, student re-books" flow
@@ -548,8 +582,32 @@ export async function bookSessions(studentId: string, input: BookSessionsBody) {
 // CANCELLED row in place (fresh counsellor/date/time, cancellation + join/no-show
 // fields cleared) instead of inserting a new one; a SCHEDULED/COMPLETED row still
 // blocks with a clear 409.
-export async function createSessionManually(input: CreateSessionBody) {
+// `asCounsellor`: the caller is the counsellor themself (ownCounsellorBody has already
+// matched input.counsellorId to them). They may only book a student from a project they're
+// assigned to, into one of their own OPEN slots — admins can book any time, slot or not.
+export async function createSessionManually(input: CreateSessionBody, opts: { asCounsellor?: boolean } = {}) {
   const student = await getStudentOrThrow(input.studentId);
+  if (opts.asCounsellor) {
+    const assignment = await prisma.projectCounsellor.findUnique({
+      where: { projectId_counsellorId: { projectId: student.projectId, counsellorId: input.counsellorId } },
+      select: { id: true },
+    });
+    if (!assignment) {
+      throw new ForbiddenError("You can only assign students from projects you're assigned to");
+    }
+    const slot = await prisma.counsellorSlot.findUnique({
+      where: {
+        counsellorId_slotDate_startTime: {
+          counsellorId: input.counsellorId,
+          slotDate: toDate(input.date),
+          startTime: input.startTime,
+        },
+      },
+      select: { status: true },
+    });
+    if (!slot) throw new BadRequestError("You don't have an availability slot at that time");
+    if (slot.status !== "OPEN") throw new ConflictError("That slot is already booked — please pick another time");
+  }
   // No workflow-stage gate: an admin may book a student in at any stage. The student's
   // workflowStatus is deliberately left where it is (advanceWorkflowStatus below no-ops
   // until ASSESSMENT_COMPLETED is reached); the assessment submit hook catches it up to
@@ -589,6 +647,7 @@ export async function createSessionManually(input: CreateSessionBody) {
             include: sessionInclude,
           });
 
+      await claimMatchingSlot(tx, created.id, input.counsellorId, input.date, input.startTime);
       await advanceWorkflowStatus(tx, input.studentId, "SESSION_SCHEDULED");
       return created;
     });
@@ -766,6 +825,8 @@ export async function getCounsellorMyStudents(counsellorId: string, query: Couns
       email: student.user.email,
       mobile: student.mobile,
       class: student.className,
+      stream: student.stream,
+      subStream: student.subStream,
       division: student.divisionName,
       fatherName: student.fatherName,
       motherName: student.motherName,

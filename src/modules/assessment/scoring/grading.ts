@@ -19,6 +19,13 @@ export function gradeByFloor(score: number, bands: GradeBand[]): { level: string
   throw new Error("gradeByFloor: no band matched (bands must cover down to 0)");
 }
 
+// As gradeByFloor, but returns the whole band (incl. any parentExplanation).
+export function bandByFloor(score: number, bands: GradeBand[]): GradeBand {
+  const band = bands.find((b) => score >= b.min);
+  if (!band) throw new Error("bandByFloor: no band matched (bands must cover down to 0)");
+  return band;
+}
+
 // Bands ordered low-max first; returns the first whose inclusive upper bound covers
 // the value (used by ACI, where a higher percentage is worse).
 export function gradeByCeiling(value: number, bands: CeilingBand[]): { level: string; meaning: string } {

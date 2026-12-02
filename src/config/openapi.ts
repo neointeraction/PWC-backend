@@ -86,6 +86,14 @@ import {
 } from "../modules/career-library/career-library.schema.js";
 import { previewScoreBodySchema } from "../modules/assessment/assessment.schema.js";
 import { reportStudentParamsSchema } from "../modules/reports/reports.schema.js";
+import { askUsBodySchema } from "../modules/ask-us/ask-us.schema.js";
+import { careerNewsIdParamsSchema, createCareerNewsSchema } from "../modules/career-news/career-news.schema.js";
+import {
+  createPortfolioItemSchema,
+  portfolioItemParamsSchema,
+  updatePortfolioItemSchema,
+  wishListBodySchema,
+} from "../modules/portfolio/portfolio.schema.js";
 import {
   amendmentBodySchema,
   amendmentParamsSchema,
@@ -376,6 +384,18 @@ registry.registerPath({
     params: studentIdParamsSchema,
     body: { content: { "application/json": { schema: updateWorkflowStatusBodySchema } } },
   },
+  responses: {
+    200: { description: "Updated student", content: { "application/json": { schema: genericObjectSchema } } },
+    ...errorResponses,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/students/{id}/follow-up",
+  tags: ["Students"],
+  summary: "Admin marks a 🚩 follow-up as done. Records lastFollowUpAt; stageInfo.flagged stays false for AGEING_FLAG_THRESHOLD_DAYS (2) calendar days after, then re-flags if the student is still stuck. Repeatable. Admin only.",
+  request: { params: studentIdParamsSchema },
   responses: {
     200: { description: "Updated student", content: { "application/json": { schema: genericObjectSchema } } },
     ...errorResponses,
@@ -1081,7 +1101,7 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/projects",
   tags: ["Projects"],
-  summary: "List projects (with counts). Staff.",
+  summary: "List projects (with counts + hasFlaggedStudent). Staff. A COUNSELLOR sees only their projects (assigned via ProjectCounsellor, or where they have a session with a student), and hasFlaggedStudent then counts only their own students; _count stays project-wide.",
   request: { query: listProjectsQuerySchema },
   responses: {
     200: { description: "List of projects", content: { "application/json": { schema: z.array(genericObjectSchema) } } },
@@ -1092,7 +1112,7 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/projects/{id}",
   tags: ["Projects"],
-  summary: "Get a project by id. Staff.",
+  summary: "Get a project by id. Staff. A COUNSELLOR gets 404 for a project that isn't theirs (not assigned and no session with any of its students).",
   request: { params: projectIdParamsSchema },
   responses: {
     200: { description: "Project", content: { "application/json": { schema: genericObjectSchema } } },
@@ -1476,11 +1496,23 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/reports/students/{studentId}/assessment",
   tags: ["Reports"],
-  summary: "Full student assessment report as structured JSON (student sees own; staff any). 404 until the assessment is completed.",
+  summary: "Full student assessment report as structured JSON (student sees own; staff any). 404 until the assessment is completed. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: { params: reportStudentParamsSchema },
   responses: {
     200: { description: "Assembled report", content: { "application/json": { schema: genericObjectSchema } } },
     404: errorResponses[404],
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/reports/students/{studentId}/summary",
+  tags: ["Reports"],
+  summary: "Student-dashboard summary of the report: championProfile, topIndustries, topCareers (top-6 career cards), topStreams, topGraduationPathways, finalized/accepted status. Same data as the full report, but a student fetching it never closes the case. Returns available:false with empty sections (not 404) before the assessment is scored. Student (own only) or staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
+  request: { params: reportStudentParamsSchema },
+  responses: {
+    200: { description: "Report summary", content: { "application/json": { schema: genericObjectSchema } } },
+    ...errorResponses,
   },
 });
 
@@ -1504,7 +1536,7 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/counsellor-chart/students/{studentId}",
   tags: chartTag,
-  summary: "Assemble a student's full counsellor chart (profile + both pre-counselling forms + assessment result + flagged mirror pairs + saved counsellor content). Staff.",
+  summary: "Assemble a student's full counsellor chart (profile + both pre-counselling forms + assessment result + flagged mirror pairs + saved counsellor content). Staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: { params: chartStudentIdParamsSchema },
   responses: {
     200: { description: "Assembled chart", content: { "application/json": { schema: genericObjectSchema } } },
@@ -1516,7 +1548,7 @@ registry.registerPath({
   method: "put",
   path: "/api/v1/counsellor-chart/students/{studentId}",
   tags: chartTag,
-  summary: "Partial save of counsellor-authored chart content (recomputes the SCRI band). Saving real content advances the workflow to COUNSELLOR_FEEDBACK_REPORT. Staff.",
+  summary: "Partial save of counsellor-authored chart content (recomputes the SCRI band). Saving real content advances the workflow to COUNSELLOR_FEEDBACK_REPORT. Staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: {
     params: chartStudentIdParamsSchema,
     body: { content: { "application/json": { schema: putCounsellorChartBodySchema } } },
@@ -1531,7 +1563,7 @@ registry.registerPath({
   method: "post",
   path: "/api/v1/counsellor-chart/students/{studentId}/finalize",
   tags: chartTag,
-  summary: "Finalize the chart — stamps finalizedAt and advances the workflow to COUNSELLOR_FEEDBACK. Idempotent; 400 on an empty chart. Staff.",
+  summary: "Finalize the chart — stamps finalizedAt and advances the workflow to COUNSELLOR_FEEDBACK. Idempotent; 400 on an empty chart. Staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: {
     params: chartStudentIdParamsSchema,
     body: { content: { "application/json": { schema: finalizeCounsellorChartBodySchema } } },
@@ -1546,7 +1578,7 @@ registry.registerPath({
   method: "post",
   path: "/api/v1/counsellor-chart/students/{studentId}/mirror-pair-amendments",
   tags: chartTag,
-  summary: "Amend a flagged mirror-pair answer (student's original is preserved) and re-score the attempt. Staff.",
+  summary: "Amend a flagged mirror-pair answer (student's original is preserved) and re-score the attempt. Staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: {
     params: chartStudentIdParamsSchema,
     body: { content: { "application/json": { schema: amendmentBodySchema } } },
@@ -1561,7 +1593,7 @@ registry.registerPath({
   method: "delete",
   path: "/api/v1/counsellor-chart/students/{studentId}/mirror-pair-amendments/{questionCode}",
   tags: chartTag,
-  summary: "Revert an amendment to the student's original answer, then re-score. Staff.",
+  summary: "Revert an amendment to the student's original answer, then re-score. Staff. A COUNSELLOR login is limited to students it has a session with (404 otherwise).",
   request: { params: amendmentParamsSchema },
   responses: {
     200: { description: "Recomputed AssessmentResult", content: { "application/json": { schema: genericObjectSchema } } },
@@ -1814,6 +1846,89 @@ registry.registerPath({
   summary: "Delete an Education Path entry (admin). Permanent — the links from every job role using it cascade away.",
   request: { params: educationEntryIdParamsSchema },
   responses: { 200: { description: "Deleted education path entry", content: { "application/json": { schema: genericObjectSchema } } }, 404: errorResponses[404] },
+});
+
+// --- Phase 2: Career Library dashboard news, Ask Us, student Career Portfolio ---
+
+const newsTag = ["Career News"];
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/career-news",
+  tags: newsTag,
+  summary: "Career Library dashboard news feed, newest first. Any authenticated user. Items: { id, heading, description, link, imageUrl, postedAt }.",
+  responses: { 200: { description: "News items", content: { "application/json": { schema: z.array(genericObjectSchema) } } } },
+});
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/career-news",
+  tags: newsTag,
+  summary: "Post a news item. Super Admin only. link must be http(s); imageUrl is an http(s) URL or a small (~2MB) PNG/JPEG/WebP/GIF base64 data URL (no file storage yet); heading max 140.",
+  request: { body: { content: { "application/json": { schema: createCareerNewsSchema } } } },
+  responses: { 201: { description: "Created item", content: { "application/json": { schema: genericObjectSchema } } }, ...errorResponses },
+});
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/career-news/{id}",
+  tags: newsTag,
+  summary: "Delete a news item. Super Admin only.",
+  request: { params: careerNewsIdParamsSchema },
+  responses: { 204: { description: "Deleted" }, 404: errorResponses[404] },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/ask-us",
+  tags: ["Ask Us"],
+  summary:
+    "Submit a career question (students and counsellors). Emails it to the Ask Us inbox (ASK_US_INBOX_EMAIL) with the asker's login email as reply-to and records it. question max 500. 429 after 5 per hour; 502 if the email couldn't be sent (the question is still recorded). Returns { id, submittedAt, replyTo }.",
+  request: { body: { content: { "application/json": { schema: askUsBodySchema } } } },
+  responses: {
+    201: { description: "Sent", content: { "application/json": { schema: genericObjectSchema } } },
+    400: errorResponses[400],
+    429: { description: "Too many questions", content: { "application/json": { schema: errorResponseSchema } } },
+    502: { description: "Email could not be sent", content: { "application/json": { schema: errorResponseSchema } } },
+  },
+});
+
+const portfolioTag = ["Career Portfolio"];
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/students/me/portfolio",
+  tags: portfolioTag,
+  summary: "The logged-in student's portfolio: { items: [{ id, category, title, description, tags, date }] (newest first), wishList: [cardKey|\"\", cardKey|\"\"] }. Student only.",
+  responses: { 200: { description: "Portfolio", content: { "application/json": { schema: genericObjectSchema } } }, 404: errorResponses[404] },
+});
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/students/me/portfolio/items",
+  tags: portfolioTag,
+  summary: "Add an entry. category: certifications|projects|competitions|skills|activities|achievements; title ≤80; description ≤240; ≤6 unique tags; date YYYY-MM. Max 200 entries. Student only.",
+  request: { body: { content: { "application/json": { schema: createPortfolioItemSchema } } } },
+  responses: { 201: { description: "Created entry", content: { "application/json": { schema: genericObjectSchema } } }, ...errorResponses },
+});
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/students/me/portfolio/items/{itemId}",
+  tags: portfolioTag,
+  summary: "Edit an entry (title/description/tags/date; category is fixed). 404 for another student's entry. Student only.",
+  request: { params: portfolioItemParamsSchema, body: { content: { "application/json": { schema: updatePortfolioItemSchema } } } },
+  responses: { 200: { description: "Updated entry", content: { "application/json": { schema: genericObjectSchema } } }, ...errorResponses },
+});
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/students/me/portfolio/items/{itemId}",
+  tags: portfolioTag,
+  summary: "Delete an entry. 404 for another student's entry. Student only.",
+  request: { params: portfolioItemParamsSchema },
+  responses: { 204: { description: "Deleted" }, 404: errorResponses[404] },
+});
+registry.registerPath({
+  method: "put",
+  path: "/api/v1/students/me/portfolio/wish-list",
+  tags: portfolioTag,
+  summary: "Replace the two wish-list slots: { wishList: [cardKey, cardKey] }, \"\" = empty slot; the same career can't fill both. cardKey is the career card's `cardKey` from the report summary / report. Student only.",
+  request: { body: { content: { "application/json": { schema: wishListBodySchema } } } },
+  responses: { 200: { description: "{ wishList }", content: { "application/json": { schema: genericObjectSchema } } }, ...errorResponses },
 });
 
 export function generateOpenApiDocument() {

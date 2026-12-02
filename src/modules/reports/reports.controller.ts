@@ -15,6 +15,14 @@ export async function getStudentAssessmentReport(req: Request, res: Response): P
   res.status(200).json(report);
 }
 
+// Student-dashboard summary. Deliberately does NOT call markReportDeliveredToStudent —
+// only opening the full report closes the case.
+export async function getStudentReportSummary(req: Request, res: Response): Promise<void> {
+  const { studentId } = req.params as unknown as ReportStudentParams;
+  const summary = await reportsService.getStudentReportSummary(studentId);
+  res.status(200).json(summary);
+}
+
 export async function acceptStudentReport(req: Request, res: Response): Promise<void> {
   const { studentId } = req.params as unknown as ReportStudentParams;
   const result = await reportsService.acceptStudentReport(studentId);

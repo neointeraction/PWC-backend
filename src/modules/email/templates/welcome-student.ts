@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { isSeniorClass } from "../../../common/constants/streams.js";
 import { TEXT_NEED_HELP, TEXT_SIGN_OFF, heading, needHelp, paragraph, renderLayout, signOff } from "./layout.js";
 
 export const welcomeStudentDataSchema = z.object({
   studentName: z.string().trim().min(1),
+  // Free-text class ("Class 11", "12th"…). Class 11/12 students already have a 10+2 stream,
+  // so Session 1 copy talks about graduation paths instead. Optional for manual sends.
+  className: z.string().trim().optional(),
 });
 export type WelcomeStudentData = z.infer<typeof welcomeStudentDataSchema>;
 
@@ -17,7 +21,8 @@ export const EXPLORE_TOGETHER_HTML = `<ul style="margin:0 0 16px;padding-left:20
 const subHeading = (text: string) => `<p style="margin:0 0 8px;text-decoration:underline;">${text}</p>`;
 
 export function renderWelcomeStudentEmail(data: WelcomeStudentData) {
-  const { studentName } = data;
+  const { studentName, className } = data;
+  const senior = isSeniorClass(className);
 
   const body = [
     paragraph(`Hi ${studentName},`),
@@ -50,7 +55,7 @@ export function renderWelcomeStudentEmail(data: WelcomeStudentData) {
     subHeading("Phase 2: Your 1-on-1 Sessions"),
     `<ol start="5" style="margin:0 0 16px;padding-left:20px;">
       <li><strong>Book Your Sessions</strong>: Use the calendar on your dashboard to book Session 1 and Session 2.</li>
-      <li><strong>Session 1</strong>: Together with your counsellor, you'll explore top fields, identify your 10+2 stream and narrow down to 6 career options. Afterward, you'll have time to discuss these with your parents and select your top 2 careers.</li>
+      <li><strong>Session 1</strong>: Together with your counsellor, you'll explore top fields, ${senior ? "identify the right graduation path for your stream" : "identify your 10+2 stream"} and narrow down to 6 career options. Afterward, you'll have time to discuss these with your parents and select your top 2 careers.</li>
       <li><strong>Session 2</strong>: With the same counsellor, you will build a clear, actionable roadmap around your chosen 2 careers.</li>
     </ol>`,
     needHelp(),
@@ -69,7 +74,7 @@ What happens next:
 3. Your parent will be emailed a separate pre-counselling link (you can also copy it from your dashboard).
 4. Once both forms are submitted, complete your Career Profile Assessment.
 5. Book Session 1 and Session 2 from your dashboard calendar.
-6. Session 1: explore top fields, identify your 10+2 stream and narrow down to 6 careers; then pick your top 2 with your parents.
+6. Session 1: explore top fields, ${senior ? "identify the right graduation path for your stream" : "identify your 10+2 stream"} and narrow down to 6 careers; then pick your top 2 with your parents.
 7. Session 2: build a clear roadmap around your chosen 2 careers with the same counsellor.
 
 ${TEXT_NEED_HELP}

@@ -21,6 +21,9 @@ export interface OutgoingEmail {
   text: string;
   inlineImages?: InlineImage[];
   attachments?: EmailAttachment[];
+  // Where a plain "reply" should go, when it isn't the From address (e.g. Ask Us: the
+  // asker's own email, so the inbox's reply reaches them).
+  replyTo?: string;
 }
 
 export interface SendEmailResult {

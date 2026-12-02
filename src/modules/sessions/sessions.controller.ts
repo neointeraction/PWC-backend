@@ -71,7 +71,9 @@ export async function bookSessions(req: Request, res: Response): Promise<void> {
 }
 
 export async function createSession(req: Request, res: Response): Promise<void> {
-  const session = await sessionsService.createSessionManually(req.body as CreateSessionBody);
+  const session = await sessionsService.createSessionManually(req.body as CreateSessionBody, {
+    asCounsellor: req.user?.role === "COUNSELLOR",
+  });
   res.status(201).json(session);
 }
 

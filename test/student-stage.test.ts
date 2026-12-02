@@ -151,6 +151,106 @@ describe("computeStageInfo — ageing & flags", () => {
     expect(info.flagged).toBe(false);
   });
 
+  describe("admin follow-up marked completed", () => {
+    const idleInvited = (lastFollowUpAt: Date | null) =>
+      student({ workflowStatus: "DRAFT", createdAt: daysAgo(10), lastFollowUpAt });
+
+    it("clears an idle flag right after the follow-up", () => {
+      expect(computeStageInfo(idleInvited(null), NOW).flagged).toBe(true);
+      const info = computeStageInfo(idleInvited(NOW), NOW);
+      expect(info.flagged).toBe(false);
+      expect(info.flagReason).toBeNull();
+      expect(info.stage).toBe("INVITED"); // stage and age are unchanged
+      expect(info.ageDays).toBe(10);
+    });
+
+    it("re-flags once the follow-up is older than the ageing threshold", () => {
+      const info = computeStageInfo(idleInvited(daysAgo(AGEING_FLAG_THRESHOLD_DAYS + 1)), NOW);
+      expect(info.flagged).toBe(true);
+      expect(info.flagReason).toBe("IDLE");
+    });
+
+    it("also clears a missed-session flag within the window", () => {
+      const info = computeStageInfo(
+        student({
+          workflowStatus: "SESSION_SCHEDULED",
+          lastFollowUpAt: daysAgo(1),
+          sessions: [{ status: "SCHEDULED", scheduledDate: daysAgo(1), studentNoShow: false }],
+        }),
+        NOW
+      );
+      expect(info.flagged).toBe(false);
+    });
+  });
+
+  describe("Session Cancelled", () => {
+    const cancelled = (n: "SESSION_1" | "SESSION_2", at: Date) => ({
+      sessionNumber: n,
+      status: "CANCELLED",
+      scheduledDate: daysAhead(5),
+      studentNoShow: false,
+      updatedAt: at,
+    });
+    const booked = (n: "SESSION_1" | "SESSION_2") => ({
+      sessionNumber: n,
+      status: "SCHEDULED",
+      scheduledDate: daysAhead(5),
+      studentNoShow: false,
+    });
+
+    it("both sessions cancelled and nothing rebooked → Session Cancelled, aged from the cancellation", () => {
+      const info = computeStageInfo(
+        student({
+          workflowStatus: "SESSION_SCHEDULED",
+          updatedAt: daysAgo(30),
+          sessions: [cancelled("SESSION_1", daysAgo(1)), cancelled("SESSION_2", daysAgo(1))],
+        }),
+        NOW
+      );
+      expect(info.stage).toBe("SESSION_CANCELLED");
+      expect(info.stageLabel).toBe("Session Cancelled");
+      expect(info.ageDays).toBe(1);
+      expect(info.flagged).toBe(false);
+    });
+
+    it("one session cancelled without a replacement → Session Cancelled", () => {
+      const info = computeStageInfo(
+        student({
+          workflowStatus: "SESSION_SCHEDULED",
+          sessions: [booked("SESSION_1"), cancelled("SESSION_2", NOW)],
+        }),
+        NOW
+      );
+      expect(info.stage).toBe("SESSION_CANCELLED");
+    });
+
+    it("left unbooked past the ageing threshold → flagged as idle", () => {
+      const info = computeStageInfo(
+        student({
+          workflowStatus: "SESSION_SCHEDULED",
+          sessions: [
+            cancelled("SESSION_1", daysAgo(AGEING_FLAG_THRESHOLD_DAYS + 1)),
+            cancelled("SESSION_2", daysAgo(AGEING_FLAG_THRESHOLD_DAYS + 1)),
+          ],
+        }),
+        NOW
+      );
+      expect(info.stage).toBe("SESSION_CANCELLED");
+      expect(info.flagReason).toBe("IDLE");
+    });
+
+    it("rebooked after cancelling (by student or admin) → back to Session Booked", () => {
+      const info = computeStageInfo(
+        student({
+          workflowStatus: "SESSION_SCHEDULED",
+          sessions: [booked("SESSION_1"), booked("SESSION_2")],
+        }),
+        NOW
+      );
+      expect(info.stage).toBe("SESSION_BOOKED");
+    });
+  });
+
   it("Session Booked with a past, still-SCHEDULED session → flagged as missed", () => {
     const info = computeStageInfo(
       student({
@@ -328,7 +428,8 @@ describe("computeStageInfo — ageing & flags", () => {
         }),
         NOW
       );
-      expect(info.stage).toBe("SESSION_BOOKED");
+      // Not completed — and with no replacement booked, it now reads as cancelled.
+      expect(info.stage).toBe("SESSION_CANCELLED");
     });
   });
 

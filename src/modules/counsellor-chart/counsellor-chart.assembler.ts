@@ -9,15 +9,16 @@ import { resolveAnswerLabels } from "./answerLabel.js";
 import { computeEntranceExamsAndColleges } from "./entrance-exams-colleges.js";
 import { fullName } from "../../common/utils/fullName.js";
 
-const COHORT = "CLASS_9_10";
+import { cohortForClassName } from "../../common/utils/studentCohort.js";
 
 // Loads a pre-counselling submission's answers as a fieldKey -> answer map.
 async function loadFormAnswers(
   studentId: string,
-  formType: "PRE_COUNSELLING_STUDENT" | "PRE_COUNSELLING_PARENT"
+  formType: "PRE_COUNSELLING_STUDENT" | "PRE_COUNSELLING_PARENT",
+  cohort: string
 ): Promise<Map<string, unknown>> {
   const template = await prisma.formTemplate.findFirst({
-    where: { formType, cohort: COHORT, isActive: true },
+    where: { formType, cohort, isActive: true },
     orderBy: { version: "desc" },
   });
   if (!template) return new Map();
@@ -54,9 +55,10 @@ export async function assembleChart(studentId: string) {
     throw new NotFoundError("Student not found");
   }
 
+  const cohort = cohortForClassName(student.className);
   const [studentAnswers, parentAnswers] = await Promise.all([
-    loadFormAnswers(studentId, "PRE_COUNSELLING_STUDENT"),
-    loadFormAnswers(studentId, "PRE_COUNSELLING_PARENT"),
+    loadFormAnswers(studentId, "PRE_COUNSELLING_STUDENT", cohort),
+    loadFormAnswers(studentId, "PRE_COUNSELLING_PARENT", cohort),
   ]);
 
   // Latest submitted assessment result for this student.
@@ -73,6 +75,8 @@ export async function assembleChart(studentId: string) {
     institute: student.project?.name ?? null,
     instituteLocation: student.project?.address ?? null,
     class: student.className,
+    stream: student.stream,
+    subStream: student.subStream,
     division: student.divisionName,
     fatherName: student.fatherName,
     fatherOccupationCompany: [student.fatherOccupation, student.fatherEmployer]

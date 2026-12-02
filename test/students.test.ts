@@ -463,6 +463,39 @@ describe("Students API", () => {
     expect(res.body.student.parentMobile).toBe("9876500099");
   });
 
+  it("clears the 🚩 flag when an admin marks a follow-up completed", async () => {
+    const created = await authRequest(app).post("/api/v1/students").send({
+      firstName: "Follow",
+      lastName: "Up",
+      email: "followup@test-student.example",
+      mobile: "+919876500111",
+      studentCode: "CB-FOLLOW",
+      projectId,
+      className: "Grade 9",
+      divisionName: "A",
+      parentMobile: "+919876500112",
+      parentEmail: "parent-followup@test-student.example",
+      fatherName: "Follow Sr",
+    });
+    const studentId: string = created.body.student.id;
+    // Idle on "Invited" for 5 days → flagged.
+    await prisma.student.update({
+      where: { id: studentId },
+      data: { createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) },
+    });
+    const before = await authRequest(app).get(`/api/v1/students/${studentId}`);
+    expect(before.body.stageInfo).toMatchObject({ stage: "INVITED", flagged: true });
+
+    const res = await authRequest(app).post(`/api/v1/students/${studentId}/follow-up`).send({});
+    expect(res.status).toBe(200);
+    expect(res.body.lastFollowUpAt).toBeTruthy();
+    expect(res.body.stageInfo).toMatchObject({ stage: "INVITED", flagged: false, flagReason: null });
+
+    // Still unflagged on a fresh read.
+    const after = await authRequest(app).get(`/api/v1/students/${studentId}`);
+    expect(after.body.stageInfo.flagged).toBe(false);
+  });
+
   it("discontinues a student (marking inactive without deleting) and can reinstate them", async () => {
     const created = await authRequest(app).post("/api/v1/students").send({
       firstName: "Drop",

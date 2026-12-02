@@ -47,6 +47,9 @@ const envSchema = z.object({
   // parent/counsellor (currently: session no-show flags — see sessions.service.ts).
   // No code path queries ADMIN/SUPER_ADMIN users for this; it's config, not a lookup.
   ADMIN_NOTIFICATION_EMAIL: z.string().email().default("admin@kreate.local"),
+  // Inbox that receives "Ask Us" questions from students/counsellors (reply-to is the
+  // asker's own email). Defaults to the support address printed in every email footer.
+  ASK_US_INBOX_EMAIL: z.string().email().default("contact@designdestiny.org"),
 
   // In-process reminder/nudge scheduler (src/scheduler). Off by default so it never runs
   // in tests or serverless invocations; enable it only where the app runs as a single

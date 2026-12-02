@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { prisma } from "../../config/prisma.js";
 import * as assessmentService from "./assessment.service.js";
 import type {
   AttemptIdParams,
@@ -10,7 +11,12 @@ import type {
 
 export async function listAssessmentQuestions(req: Request, res: Response): Promise<void> {
   const query = req.query as unknown as ListAssessmentQuestionsQuery;
-  const questions = await assessmentService.listAssessmentQuestions(query);
+  let studentId = query.studentId;
+  if (req.user?.role === "STUDENT") {
+    const own = await prisma.student.findUnique({ where: { userId: req.user.sub }, select: { id: true } });
+    studentId = own?.id;
+  }
+  const questions = await assessmentService.listAssessmentQuestions(query, studentId);
   res.status(200).json(questions);
 }
 

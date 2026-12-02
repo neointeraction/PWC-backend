@@ -17,6 +17,7 @@ import { computeAri, type AriResult } from "./ari.js";
 import { scoreBigFive } from "./bigfive.js";
 import { scoreCareerFit, type CareerFitResult, type DomainUnit } from "./careerFit.js";
 import { scoreCognitive } from "./cognitive.js";
+import { scoringKeysFor } from "./config.js";
 import { resolveDominantCareerStyle, type DominantCareerStyle } from "./dcs.js";
 import { resolveDominantPersonalityStyle, type DominantPersonalityStyle } from "./dps.js";
 import { scoringData } from "./data/store.js";
@@ -76,6 +77,17 @@ export interface ScoreInput {
   // domain's best AI-resilience rank. Supplied by the service; when omitted, Career Fit
   // is left null (the engine stays pure and testable without the DB).
   domainUnits?: DomainUnit[];
+  // Attempt cohort / question-bank code (e.g. "CLASS_9_10", "CLASS_11_12_SCIENCE"); selects
+  // the bank's reverse-keyed items, mirror pairs and cognitive traits, plus cohort-specific
+  // Career Fit weighting such as where the Decision Confidence weight goes.
+  cohort?: string;
+  // Class 11 & 12: label of the student's current sub-stream, for the current-stream alignment.
+  currentSubStream?: string | null;
+}
+
+// Fallback label for a trait with no workbook definition (e.g. Decision Confidence).
+function humanizeTrait(trait: string): string {
+  return trait.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function enrich(layer: Layer, scores: TraitScore[]): EnrichedTraitScore[] {
@@ -85,7 +97,7 @@ function enrich(layer: Layer, scores: TraitScore[]): EnrichedTraitScore[] {
     return {
       ...s,
       layer,
-      traitName: def?.traitName ?? s.trait,
+      traitName: def?.traitName ?? humanizeTrait(s.trait),
       description: def?.description ?? "",
       studentQuality: def?.studentQuality ?? "",
       studentFriendlyExplanation: def?.studentFriendlyExplanation ?? null,
@@ -94,14 +106,15 @@ function enrich(layer: Layer, scores: TraitScore[]): EnrichedTraitScore[] {
 }
 
 export function scoreAssessment(input: ScoreInput): AssessmentReport {
-  const { answers, startedAt, submittedAt, domainUnits } = input;
+  const { answers, startedAt, submittedAt, domainUnits, cohort } = input;
 
-  const riasec = scoreRiasec(answers);
-  const bigFive = scoreBigFive(answers);
+  const keys = scoringKeysFor(cohort);
+  const riasec = scoreRiasec(answers, keys.reverseKeyed);
+  const bigFive = scoreBigFive(answers, keys.reverseKeyed);
   const aptitude = scoreAptitude(answers);
-  const cognitive = scoreCognitive(answers);
+  const cognitive = scoreCognitive(answers, keys.reverseKeyed, keys.cognitiveTraits);
 
-  // Flat 18-trait map used by Stream Fit (and later Career Fit).
+  // Flat trait map (18 traits; 19 with Decision Confidence on Class 11 & 12) used by Stream Fit (and later Career Fit).
   const allScores = [...riasec.scores, ...bigFive.scores, ...aptitude.scores, ...cognitive.scores];
   const traitScores: Record<string, number> = {};
   for (const s of allScores) traitScores[s.trait] = s.score;
@@ -109,11 +122,11 @@ export function scoreAssessment(input: ScoreInput): AssessmentReport {
 
   const ari = computeAri(answers);
   const aci = computeAci(answers);
-  const ori = computeOri(startedAt, submittedAt);
-  const rvs = computeRvs(answers);
+  const ori = computeOri(startedAt, submittedAt, keys.oriBands);
+  const rvs = computeRvs(answers, keys.mirrorPairs);
 
-  const graduationPathways = scoreGraduationPathways(profile);
-  const careerFit = domainUnits ? scoreCareerFit(profile, domainUnits) : null;
+  const graduationPathways = scoreGraduationPathways(profile, keys.alignmentBands);
+  const careerFit = domainUnits ? scoreCareerFit(profile, domainUnits, cohort) : null;
   // TC/ARI are only "pending" while the attempt carries no per-question timing — once
   // every aptitude answer has a timeTakenMs they are fully computed.
   const pending = ari.timingAvailable ? [] : ["timeConsistency", "ari"];
@@ -127,7 +140,7 @@ export function scoreAssessment(input: ScoreInput): AssessmentReport {
     cognitive: { scores: enrich("COGNITIVE", cognitive.scores), ranking: cognitive.ranking, flags: [] },
     dominantCareerStyle: resolveDominantCareerStyle(riasec.ranking),
     dominantPersonalityStyle: resolveDominantPersonalityStyle(bigFive.ranking),
-    streamFit: scoreStreamFit(profile),
+    streamFit: scoreStreamFit(profile, keys.alignmentBands, input.currentSubStream),
     graduationPathways,
     careerFit,
     reliability: { ari, aci, ori, rvs },

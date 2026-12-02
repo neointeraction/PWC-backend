@@ -34,8 +34,13 @@ OUT_DIR = ROOT / "prisma" / "seed-data" / "assessment-scoring"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Workbook trait-column header -> canonical trait key (matches AssessmentQuestion.trait).
-# "Decision Confidence" is a vestigial always-empty 19th column and is intentionally
-# not mapped.
+# "Decision Confidence" is intentionally not mapped: the assessment doesn't measure it.
+# It is empty on every sheet except "Domain Wtg", where the 25 Defence / Merchant Navy /
+# Entrepreneurship domain rows give it 5-15 — that is why those rows' 18 measured trait
+# weights total 85-95 rather than the 100 the workbook shows. Its weight is exported
+# separately as `decisionConfidenceWeight` so each cohort's scoring can decide what to
+# do with it (Class 9-10 folds it into Emotional Stability).
+DECISION_CONFIDENCE_HEADER = "Decision Confidence"
 TRAIT_HEADER_TO_KEY = {
     "Realistic": "REALISTIC",
     "Investigative": "INVESTIGATIVE",
@@ -74,6 +79,21 @@ ALIGNMENT_LABEL_TO_ENUM = {
     "Misaligned": "MISALIGNED",
     "Not Yet Assessed": "NOT_YET_ASSESSED",
 }
+
+
+# PWC merged these clusters after the workbook was authored; the DB was migrated by
+# prisma/migrations/20261201130000_merge_career_clusters. Applied on export so a
+# re-import from an un-updated workbook doesn't bring the old names back.
+CLUSTER_RENAMES = {
+    "Arts, Design & Creative": "Creative Arts, Design & Media",
+    "Media & Entertainment": "Creative Arts, Design & Media",
+    "Logistics & Maritime": "Mobility, Transportation & Logistics",
+    "Aviation": "Mobility, Transportation & Logistics",
+}
+
+
+def cluster_name(v):
+    return CLUSTER_RENAMES.get(v, v) if v else v
 
 
 def s(v):
@@ -294,8 +314,9 @@ def main():
     # ---- Domain weights (Career Matching) ----
     # Keyed by (industry, domain). Most industries have a single "All Domains" row that
     # covers every domain under them; Defence / Merchant Navy / Entrepreneurship instead
-    # enumerate specific domains (and a few of those rows sum to 85-95, not 100 — the
-    # engine normalizes by weightSum).
+    # enumerate specific domains. Those 25 rows put 5-15 on the unmeasured "Decision
+    # Confidence" column (see TRAIT_HEADER_TO_KEY), so their measured weights sum to
+    # 85-95, not 100 — the engine normalizes by weightSum.
     ws = wb["Domain Wtg"]
     dr = rows(ws)
     hi = find_header_row(dr, {"Career Cluster", "Industry"})
@@ -308,14 +329,18 @@ def main():
             continue
         w = trait_weights(r, header)
         total = round(sum(w.values()), 2)
-        if total != 100:
-            print(f"  WARN domain weights {ind!r}/{s(r[col['Domain']])!r} sum to {total}, not 100")
+        dc_idx = col.get(DECISION_CONFIDENCE_HEADER)
+        dc_raw = r[dc_idx] if dc_idx is not None and dc_idx < len(r) else None
+        dc = float(dc_raw) if dc_raw is not None and str(dc_raw).strip() != "" else 0.0
+        if round(total + dc, 2) != 100:
+            print(f"  WARN domain weights {ind!r}/{s(r[col['Domain']])!r} sum to {total + dc}, not 100")
         domains.append(
             {
-                "cluster": s(r[col["Career Cluster"]]),
+                "cluster": cluster_name(s(r[col["Career Cluster"]])),
                 "industry": ind,
                 "domain": s(r[col["Domain"]]),  # "All Domains" or a specific domain
                 "weightSum": total,
+                "decisionConfidenceWeight": dc,
                 "explanation": s(r[col["Student & Parent-Friendly Explanation"]]),
                 "weights": w,
             }

@@ -5,6 +5,8 @@ import { advanceWorkflowStatus, assertWorkflowStageAtLeast } from "../../common/
 import { assertStudentProjectWindowOpen } from "../../common/utils/projectWindow.js";
 import { sendTemplateEmail } from "../email/email.service.js";
 import { fullName } from "../../common/utils/fullName.js";
+import { isSeniorClass, streamLabel, subStreamLabel } from "../../common/constants/streams.js";
+import { formCohort, resolveStudentCohort } from "../../common/utils/studentCohort.js";
 import { renderStudentReportPdf } from "../reports/report-pdf.service.js";
 import type { FormTypeParams, GetFormTemplateQuery, SaveFormAnswersBody } from "./forms.schema.js";
 
@@ -174,8 +176,39 @@ function isAnswerIncomplete(
   return false;
 }
 
-export async function getFormTemplate(formType: FormType, query: GetFormTemplateQuery) {
-  return resolveTemplateOrThrow(formType, query.cohort, query.version);
+// Starting values for the Class 11/12 pre-counselling "academic record" matrix, taken from
+// what the profile already captured. Pre-fills the Stream row and, when set, the First
+// Language row (firstLanguage is optional on the student). Returns {} when there's nothing to prefill.
+async function getPrefill(formType: FormType, studentId: string): Promise<Record<string, unknown>> {
+  if (formType !== "PRE_COUNSELLING_STUDENT") return {};
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: { className: true, stream: true, subStream: true, firstLanguage: true },
+  });
+  if (!student || !isSeniorClass(student.className)) return {};
+  const table: Record<string, unknown> = {};
+  const subject = streamLabel(student.stream);
+  if (subject) {
+    const detail = subStreamLabel(student.subStream) ?? subject;
+    table.stream = { subject, c11: detail, c12: detail };
+  }
+  if (student.firstLanguage) {
+    table.first_language = { subject: student.firstLanguage, c11: student.firstLanguage, c12: student.firstLanguage };
+  }
+  return Object.keys(table).length > 0 ? { academic_record_table: table } : {};
+}
+
+// `prefillFor` is the studentId the caller is allowed to see prefill data for (the
+// controller passes it only when the caller owns that student or is staff).
+export async function getFormTemplate(formType: FormType, query: GetFormTemplateQuery, prefillFor?: string) {
+  let cohort = query.cohort;
+  if (!cohort) {
+    if (!query.studentId) throw new BadRequestError("Provide either cohort or studentId");
+    cohort = formCohort(formType, await resolveStudentCohort(query.studentId));
+  }
+  const template = await resolveTemplateOrThrow(formType, cohort, query.version);
+  if (!prefillFor) return template;
+  return { ...template, prefill: await getPrefill(formType, prefillFor) };
 }
 
 export async function saveFormAnswers(
@@ -189,7 +222,8 @@ export async function saveFormAnswers(
   await assertStudentProjectWindowOpen(studentId);
   const minStage = FORM_MIN_STAGE[formType];
   if (minStage) await assertWorkflowStageAtLeast(prisma, studentId, minStage.stage, minStage.message);
-  const template = await resolveTemplateOrThrow(formType, input.cohort, input.version);
+  const studentCohort = input.cohort ?? (await resolveStudentCohort(studentId));
+  const template = await resolveTemplateOrThrow(formType, formCohort(formType, studentCohort), input.version);
   const submittedByRole = FORM_TYPE_TO_ROLE[formType];
 
   const questionsByFieldKey = new Map(template.questions.map((q) => [q.fieldKey, q]));
@@ -257,7 +291,7 @@ export async function saveFormAnswers(
       });
 
       const pair = FORM_PAIRS[formType];
-      if (pair && (await isFormSubmitted(tx, studentId, pair.counterpart, input.cohort))) {
+      if (pair && (await isFormSubmitted(tx, studentId, pair.counterpart, formCohort(pair.counterpart, studentCohort)))) {
         await advanceWorkflowStatus(tx, studentId, pair.reaches);
         return pair.reaches === "STUDENT_PARENT_FEEDBACK";
       }
@@ -308,16 +342,17 @@ export async function saveFormAnswers(
     });
   }
 
-  return getFormSubmission(formType, studentId, input.cohort, input.version);
+  return getFormSubmission(formType, studentId, studentCohort, input.version);
 }
 
 export async function getFormSubmission(
   formType: FormType,
   studentId: string,
-  cohort: string,
+  cohort: string | undefined,
   version?: number
 ) {
-  const template = await resolveTemplateOrThrow(formType, cohort, version);
+  const studentCohort = cohort ?? (await resolveStudentCohort(studentId));
+  const template = await resolveTemplateOrThrow(formType, formCohort(formType, studentCohort), version);
   const submittedByRole = FORM_TYPE_TO_ROLE[formType];
 
   const submission = await prisma.formSubmission.findUnique({

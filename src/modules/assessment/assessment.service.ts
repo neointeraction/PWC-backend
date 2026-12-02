@@ -3,14 +3,18 @@ import { prisma } from "../../config/prisma.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../common/errors/AppError.js";
 import { advanceWorkflowStatus, assertWorkflowStageAtLeast } from "../../common/workflow/workflowStatus.js";
 import { assertStudentProjectWindowOpen } from "../../common/utils/projectWindow.js";
+import { isSeniorClass, subStreamLabel } from "../../common/constants/streams.js";
 import { scoreAssessment } from "./scoring/index.js";
 import { aiResilienceRank, type DomainUnit, type RepresentativeCareer } from "./scoring/careerFit.js";
-import { MIRROR_PAIRS } from "./scoring/config.js";
+import { scoringKeysFor } from "./scoring/config.js";
+import { resolveStudentAssessmentCohort } from "../../common/utils/studentCohort.js";
 import type { AnsweredQuestion, Difficulty, Layer, TraitKey } from "./scoring/types.js";
 
 // Every question code that participates in a mirror pair — the only answers a counsellor
 // may amend from the Counsellor Chart.
-const MIRROR_PAIR_QUESTION_CODES = new Set(MIRROR_PAIRS.flatMap((p) => [p.a, p.b]));
+function mirrorPairQuestionCodes(cohort: string): Set<string> {
+  return new Set(scoringKeysFor(cohort).mirrorPairs.flatMap((p) => [p.a, p.b]));
+}
 import type {
   ListAssessmentQuestionsQuery,
   PreviewScoreBody,
@@ -38,10 +42,69 @@ const assessmentQuestionSelect = {
   weight: true,
 } as const;
 
-export async function listAssessmentQuestions(query: ListAssessmentQuestionsQuery) {
+
+// Class 11/12 students get only the questions tagged for their stream/sub-stream (plus all
+// untagged ones). A question applies when both tag arrays are empty, when `subStreams`
+// contains the student's sub-stream, or — if it has no sub-stream tags — when `streams`
+// contains their stream. Class 9/10 students are not filtered.
+type StreamScope = { className: string; stream: string | null; subStream: string | null };
+
+export function questionScopeWhere(
+  cohort: string,
+  student: StreamScope | null
+): Prisma.AssessmentQuestionWhereInput {
+  if (!student || !isSeniorClass(student.className) || !student.subStream) return { cohort };
+  return {
+    cohort,
+    OR: [
+      { streams: { isEmpty: true }, subStreams: { isEmpty: true } },
+      { subStreams: { has: student.subStream } },
+      ...(student.stream ? [{ subStreams: { isEmpty: true }, streams: { has: student.stream } }] : []),
+    ],
+  };
+}
+
+async function questionsForStudentCount(studentId: string, cohort: string) {
+  return (await questionsForStudent(studentId, cohort, true)).length;
+}
+
+// Loads the question set for a student's attempt. `strict` (serving/saving/submitting)
+// refuses a Class 11/12 student with no sub-stream on file (409); the lenient mode used
+// when re-scoring an already-submitted attempt never blocks a counsellor edit.
+async function questionsForStudent(studentId: string, cohort: string, strict: boolean) {
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    select: { className: true, stream: true, subStream: true },
+  });
+  if (strict && student && isSeniorClass(student.className) && !student.subStream) {
+    throw new ConflictError("Profile stream not set");
+  }
+  return prisma.assessmentQuestion.findMany({ where: questionScopeWhere(cohort, student) });
+}
+
+// `studentId` (resolved by the controller: a student's own id, or staff-supplied) scopes a
+// Class 11/12 student's bank to their sub-stream; without it the whole cohort bank is returned.
+export async function listAssessmentQuestions(query: ListAssessmentQuestionsQuery, studentId?: string) {
+  let cohort = query.cohort;
+  if (!cohort) {
+    if (!studentId) throw new BadRequestError("Provide either cohort or studentId");
+    cohort = await resolveStudentAssessmentCohort(studentId);
+  }
+  let scope: Prisma.AssessmentQuestionWhereInput = { cohort };
+  if (studentId) {
+    const student = await prisma.student.findUnique({
+      where: { id: studentId },
+      select: { className: true, stream: true, subStream: true },
+    });
+    if (!student) throw new NotFoundError("Student not found");
+    if (isSeniorClass(student.className) && !student.subStream) {
+      throw new ConflictError("Profile stream not set");
+    }
+    scope = questionScopeWhere(cohort, student);
+  }
   return prisma.assessmentQuestion.findMany({
     where: {
-      cohort: query.cohort,
+      ...scope,
       section: query.section,
     },
     // Student-facing: return in the questionnaire's interleaved presentation order.
@@ -116,7 +179,7 @@ export async function previewAssessmentScore(input: PreviewScoreBody) {
 
   const startedAt = new Date();
   const submittedAt = new Date(startedAt.getTime() + (input.durationMinutes ?? 30) * 60_000);
-  return buildReport(normalized, startedAt, submittedAt);
+  return buildReport(normalized, startedAt, submittedAt, input.cohort);
 }
 
 // Starts a new attempt, or returns the existing in-progress one for this
@@ -125,6 +188,7 @@ export async function startOrResumeAttempt(input: StartAttemptBody) {
   // No login on this flow — reject once the student's project has ended/closed. Also
   // 404s an unknown student.
   await assertStudentProjectWindowOpen(input.studentId);
+  const cohort = input.cohort ?? (await resolveStudentAssessmentCohort(input.studentId));
   await assertWorkflowStageAtLeast(
     prisma,
     input.studentId,
@@ -132,27 +196,30 @@ export async function startOrResumeAttempt(input: StartAttemptBody) {
     "The assessment opens once the student and parent pre-counselling forms are submitted"
   );
 
+  // Class 11/12: the bank depends on the sub-stream, so don't serve anything without one.
+  await questionsForStudentCount(input.studentId, cohort);
+
   const alreadySubmitted = await prisma.assessmentAttempt.findFirst({
-    where: { studentId: input.studentId, cohort: input.cohort, status: "SUBMITTED" },
+    where: { studentId: input.studentId, cohort: cohort, status: "SUBMITTED" },
   });
   if (alreadySubmitted) {
     throw new ConflictError("Assessment already submitted for this cohort");
   }
 
   const inProgress = await prisma.assessmentAttempt.findFirst({
-    where: { studentId: input.studentId, cohort: input.cohort, status: "IN_PROGRESS" },
+    where: { studentId: input.studentId, cohort: cohort, status: "IN_PROGRESS" },
   });
   if (inProgress) {
     return getAttempt(inProgress.id);
   }
 
-  const questionCount = await prisma.assessmentQuestion.count({ where: { cohort: input.cohort } });
+  const questionCount = await questionsForStudentCount(input.studentId, cohort);
   if (questionCount === 0) {
-    throw new NotFoundError(`No assessment question bank found for cohort "${input.cohort}"`);
+    throw new NotFoundError(`No assessment question bank found for cohort "${cohort}"`);
   }
 
   const attempt = await prisma.assessmentAttempt.create({
-    data: { studentId: input.studentId, cohort: input.cohort },
+    data: { studentId: input.studentId, cohort: cohort },
   });
 
   await advanceWorkflowStatus(prisma, input.studentId, "ASSESSMENT_PENDING");
@@ -170,7 +237,7 @@ export async function saveAssessmentAnswers(attemptId: string, input: SaveAssess
   }
   await assertStudentProjectWindowOpen(attempt.studentId);
 
-  const questions = await prisma.assessmentQuestion.findMany({ where: { cohort: attempt.cohort } });
+  const questions = await questionsForStudent(attempt.studentId, attempt.cohort, true);
   const questionsByFieldKey = new Map(questions.map((q) => [q.fieldKey, q]));
 
   for (const a of input.answers) {
@@ -220,7 +287,7 @@ export async function submitAttempt(attemptId: string) {
     "The assessment can't be submitted until the pre-counselling forms are submitted"
   );
 
-  const questions = await prisma.assessmentQuestion.findMany({ where: { cohort: attempt.cohort } });
+  const questions = await questionsForStudent(attempt.studentId, attempt.cohort, true);
   const answeredQuestionIds = new Set(attempt.answers.map((a) => a.questionId));
   const missing = questions.filter((q) => !answeredQuestionIds.has(q.id));
   if (missing.length > 0) {
@@ -235,7 +302,14 @@ export async function submitAttempt(attemptId: string) {
   // Score before touching persistent state: if the scoring engine throws, nothing
   // below has run yet, so the attempt is left untouched (still IN_PROGRESS, safe to
   // retry) instead of being marked SUBMITTED with no AssessmentResult to show for it.
-  const report = await computeReport(questions, attempt.answers, attempt.startedAt, submittedAt);
+  const report = await computeReport(
+    questions,
+    attempt.answers,
+    attempt.startedAt,
+    submittedAt,
+    attempt.cohort,
+    attempt.studentId
+  );
 
   await prisma.$transaction(async (tx) => {
     await tx.assessmentAttempt.update({
@@ -279,7 +353,20 @@ type AttemptAnswer = {
 // Runs the scoring engine over normalized answers and fills in each top-6 domain's
 // representative career from the library (highest AI-resilience role, tie-broken by
 // job-role name). Shared by the real submit flow and the dev score-preview endpoint.
-async function buildReport(normalized: AnsweredQuestion[], startedAt: Date, submittedAt: Date) {
+async function buildReport(
+  normalized: AnsweredQuestion[],
+  startedAt: Date,
+  submittedAt: Date,
+  cohort: string,
+  studentId?: string
+) {
+  // Class 11 & 12: the student's current sub-stream, for the current-stream alignment.
+  const currentSubStream = studentId
+    ? subStreamLabel(
+        (await prisma.student.findUnique({ where: { id: studentId }, select: { subStream: true } }))?.subStream
+      )
+    : null;
+
   // Career Fit needs the career library: distinct (cluster, industry, domain) tuples
   // plus, per (industry, domain), the roles available and their AI-resilience.
   const { domainUnits, careersByKey } = await loadCareerLibraryForFit();
@@ -289,6 +376,8 @@ async function buildReport(normalized: AnsweredQuestion[], startedAt: Date, subm
     startedAt,
     submittedAt,
     domainUnits: domainUnits.length > 0 ? domainUnits : undefined,
+    cohort,
+    currentSubStream,
   });
 
   if (report.careerFit) {
@@ -319,7 +408,9 @@ async function computeReport(
   questions: AttemptQuestion[],
   answers: AttemptAnswer[],
   startedAt: Date,
-  submittedAt: Date
+  submittedAt: Date,
+  cohort: string,
+  studentId?: string
 ) {
   const answerByQuestionId = new Map(answers.map((a) => [a.questionId, a]));
 
@@ -342,7 +433,7 @@ async function computeReport(
     };
   });
 
-  return buildReport(normalized, startedAt, submittedAt);
+  return buildReport(normalized, startedAt, submittedAt, cohort, studentId);
 }
 
 async function persistResult(
@@ -382,12 +473,14 @@ async function recomputeAssessmentResult(attemptId: string) {
   if (!attempt) {
     throw new NotFoundError("Assessment attempt not found");
   }
-  const questions = await prisma.assessmentQuestion.findMany({ where: { cohort: attempt.cohort } });
+  const questions = await questionsForStudent(attempt.studentId, attempt.cohort, false);
   const report = await computeReport(
     questions,
     attempt.answers,
     attempt.startedAt,
-    attempt.submittedAt ?? new Date()
+    attempt.submittedAt ?? new Date(),
+    attempt.cohort,
+    attempt.studentId
   );
   await persistResult(prisma, attemptId, report);
   return prisma.assessmentResult.findUnique({ where: { attemptId } });
@@ -405,7 +498,7 @@ async function getSubmittedAttemptForStudent(studentId: string) {
 }
 
 async function findAmendableAnswer(attemptId: string, cohort: string, questionCode: string) {
-  if (!MIRROR_PAIR_QUESTION_CODES.has(questionCode)) {
+  if (!mirrorPairQuestionCodes(cohort).has(questionCode)) {
     throw new BadRequestError(
       `Question "${questionCode}" is not a mirror-pair question and cannot be amended`
     );

@@ -1,8 +1,11 @@
 import { PrismaClient } from "@prisma/client";
 import { class9to10AssessmentQuestions } from "./seed-data/assessment/class9to10.js";
+import { bank11to12, class11to12AssessmentBanks, STREAMS_11_12 } from "./seed-data/assessment/class11to12.js";
 import { feedbackParentQuestions } from "./seed-data/forms/feedbackParent.js";
 import { feedbackStudentQuestions } from "./seed-data/forms/feedbackStudent.js";
 import { preCounsellingParentQuestions } from "./seed-data/forms/preCounsellingParent.js";
+import { preCounsellingParent1112Questions } from "./seed-data/forms/preCounsellingParent1112.js";
+import { preCounsellingStudent1112Questions } from "./seed-data/forms/preCounsellingStudent1112.js";
 import { preCounsellingStudentQuestions } from "./seed-data/forms/preCounsellingStudent.js";
 import type { FormQuestionSeed } from "./seed-data/types.js";
 import { COHORT, seedAssessmentQuestions, seedFormTemplate, type SeedFormType } from "./seed-questions.js";
@@ -20,11 +23,13 @@ import { COHORT, seedAssessmentQuestions, seedFormTemplate, type SeedFormType } 
 const prisma = new PrismaClient();
 const apply = process.argv.includes("--apply");
 
-const FORMS: [SeedFormType, FormQuestionSeed[]][] = [
-  ["PRE_COUNSELLING_STUDENT", preCounsellingStudentQuestions],
-  ["PRE_COUNSELLING_PARENT", preCounsellingParentQuestions],
-  ["FEEDBACK_STUDENT", feedbackStudentQuestions],
-  ["FEEDBACK_PARENT", feedbackParentQuestions],
+const FORMS: [SeedFormType, FormQuestionSeed[], string][] = [
+  ["PRE_COUNSELLING_STUDENT", preCounsellingStudentQuestions, COHORT],
+  ["PRE_COUNSELLING_PARENT", preCounsellingParentQuestions, COHORT],
+  ["PRE_COUNSELLING_STUDENT", preCounsellingStudent1112Questions, "CLASS_11_12"],
+  ["PRE_COUNSELLING_PARENT", preCounsellingParent1112Questions, "CLASS_11_12"],
+  ["FEEDBACK_STUDENT", feedbackStudentQuestions, COHORT],
+  ["FEEDBACK_PARENT", feedbackParentQuestions, COHORT],
 ];
 
 // Same fields the seeders write, normalised the way they write them, so an unchanged
@@ -77,47 +82,53 @@ async function main(): Promise<void> {
 
   let total = 0;
 
-  for (const [formType, questions] of FORMS) {
+  for (const [formType, questions, cohort] of FORMS) {
     const template = await prisma.formTemplate.findUnique({
-      where: { formType_cohort_version: { formType, cohort: COHORT, version: 1 } },
+      where: { formType_cohort_version: { formType, cohort, version: 1 } },
       include: { questions: true },
     });
     const existing = new Map((template?.questions ?? []).map(q => [q.fieldKey, q]));
     for (const q of questions) {
       const row = existing.get(q.fieldKey);
       if (!row) {
-        console.log(`  ${formType} ${q.questionCode} (${q.fieldKey}): NEW question`);
+        console.log(`  ${formType}/${cohort} ${q.questionCode} (${q.fieldKey}): NEW question`);
         total++;
         continue;
       }
       const fields = changedFields(formFields(row as never), formFields(q));
       if (fields.length) {
-        console.log(`  ${formType} ${q.questionCode} (${q.fieldKey}): ${fields.join(", ")}`);
+        console.log(`  ${formType}/${cohort} ${q.questionCode} (${q.fieldKey}): ${fields.join(", ")}`);
         total++;
       }
     }
-    if (apply) await seedFormTemplate(prisma, formType, questions);
+    if (apply) await seedFormTemplate(prisma, formType, questions, cohort);
   }
 
-  const existingAssessment = new Map(
-    (await prisma.assessmentQuestion.findMany({ where: { cohort: COHORT } })).map(q => [q.fieldKey, q])
-  );
-  for (const q of class9to10AssessmentQuestions) {
-    const row = existingAssessment.get(q.fieldKey);
-    if (!row) {
-      console.log(`  ASSESSMENT ${q.questionCode} (${q.fieldKey}): NEW question`);
-      total++;
-      continue;
+  const assessmentBanks: [string, typeof class9to10AssessmentQuestions][] = [
+    [COHORT, class9to10AssessmentQuestions],
+    ...STREAMS_11_12.map((s): [string, typeof class9to10AssessmentQuestions] => [bank11to12(s), class11to12AssessmentBanks[s]]),
+  ];
+  for (const [bank, bankQuestions] of assessmentBanks) {
+    const existingAssessment = new Map(
+      (await prisma.assessmentQuestion.findMany({ where: { cohort: bank } })).map(q => [q.fieldKey, q])
+    );
+    for (const q of bankQuestions) {
+      const row = existingAssessment.get(q.fieldKey);
+      if (!row) {
+        console.log(`  ASSESSMENT/${bank} ${q.questionCode} (${q.fieldKey}): NEW question`);
+        total++;
+        continue;
+      }
+      const after = { questionText: q.questionText, options: q.options ?? null, correctOption: q.correctOption ?? null };
+      const before = { questionText: row.questionText, options: row.options ?? null, correctOption: row.correctOption ?? null };
+      const fields = changedFields(before, after);
+      if (fields.length) {
+        console.log(`  ASSESSMENT/${bank} ${q.questionCode} (${q.fieldKey}): ${fields.join(", ")}`);
+        total++;
+      }
     }
-    const after = { questionText: q.questionText, options: q.options ?? null, correctOption: q.correctOption ?? null };
-    const before = { questionText: row.questionText, options: row.options ?? null, correctOption: row.correctOption ?? null };
-    const fields = changedFields(before, after);
-    if (fields.length) {
-      console.log(`  ASSESSMENT ${q.questionCode} (${q.fieldKey}): ${fields.join(", ")}`);
-      total++;
-    }
+    if (apply) await seedAssessmentQuestions(prisma, bankQuestions, bank);
   }
-  if (apply) await seedAssessmentQuestions(prisma, class9to10AssessmentQuestions);
 
   console.log(
     `\n${total} question(s) ${apply ? "updated" : "would change"}.` +

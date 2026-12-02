@@ -20,6 +20,7 @@ Set via env vars (validated in `src/config/env.ts`, see `.env.example`):
 | `RESEND_API_KEY` | string | Required when `EMAIL_PROVIDER=resend`. From the Resend dashboard. |
 | `POSTMARK_API_KEY` | string | Required when `EMAIL_PROVIDER=postmark`. Your Postmark Server API token. |
 | `POSTMARK_MESSAGE_STREAM` | string | Optional. Postmark message stream to send through — omit to use the server's default (`outbound`). |
+| `ASK_US_INBOX_EMAIL` | email | Defaults to `contact@designdestiny.org`. Receives "Ask Us" questions (`POST /api/v1/ask-us`, template `ASK_US_QUESTION`); the asker's login email is set as **reply-to** so the inbox's Reply goes straight to them. |
 | `ADMIN_NOTIFICATION_EMAIL` | email | Defaults to `admin@kreate.local`. Fixed inbox for operational alerts not addressed to a specific student/parent/counsellor — currently only session no-show flags (`SESSION_STUDENT_NO_SHOW_ADMIN`/`SESSION_COUNSELLOR_NO_SHOW_ADMIN`). Not a lookup against `ADMIN`/`SUPER_ADMIN` users — just one configured address. |
 
 `EMAIL_PROVIDER=mailgun` without `MAILGUN_API_KEY`/`MAILGUN_DOMAIN`,
@@ -84,8 +85,8 @@ own email copy, implemented close to verbatim.
 
 | `templateKey` | `data` fields | PDF step |
 |---|---|---|
-| `WELCOME_STUDENT` | `studentName` | Step 1 — Welcome: Student |
-| `WELCOME_PARENT` | `parentName`, `studentName` | Step 1 — Welcome: Parent |
+| `WELCOME_STUDENT` | `studentName`, `className?` | Step 1 — Welcome: Student |
+| `WELCOME_PARENT` | `parentName`, `studentName`, `className?` | Step 1 — Welcome: Parent |
 | `LOGIN_CREDENTIALS_STUDENT` | `studentName`, `loginId`, `defaultPassword`, `loginLink` | Step 2 — Login Credentials: Student |
 | `LOGIN_CREDENTIALS_COUNSELLOR` | `counsellorName`, `loginId`, `defaultPassword`, `loginLink` | Not in source sheet — sent to a counsellor when an admin creates their account via `POST /counsellors`. Same layout as `LOGIN_CREDENTIALS_STUDENT`, minus the "activates your account" line (no equivalent workflow gate for counsellors). |
 | `PRE_COUNSELLING_PARENT` | `parentName`, `formLink` | Step 5 — Pre-counselling Form: Parent |
@@ -157,6 +158,12 @@ automatically by `sessions.service.ts` (`bookSessions`, `sendDayReminder`), same
 `sessionDateTime`, `sessionTime`, `newDateTime`, `originalDateTime` are free-text
 strings (e.g. `"12 Aug, 4:00 PM"`) — format them however you want before sending, the
 template doesn't parse or reformat them.
+
+### Ask Us (1)
+
+| Key | `data` fields | Notes |
+|---|---|---|
+| `ASK_US_QUESTION` | `senderName`, `senderEmail`, `senderRole`, `question` | Sent to `ASK_US_INBOX_EMAIL`, not the asker. HTML-escapes `question` (free user text). Sent with `replyTo = senderEmail` — `sendTemplateEmail(to, key, data, attachments?, { replyTo })`; all four providers (console/Mailgun/Resend/Postmark) pass it through. |
 
 ## What's NOT done
 

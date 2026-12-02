@@ -4,8 +4,9 @@
 // Recommendation Engine".)
 
 import { FIT_BANDS, FIT_QUALIFYING_MIN } from "./config.js";
+import type { GradeBand } from "./types.js";
 import { scoringData } from "./data/store.js";
-import { gradeByFloor, round2 } from "./grading.js";
+import { bandByFloor, round2 } from "./grading.js";
 import type { TraitKey } from "./types.js";
 
 export interface StreamFit {
@@ -18,6 +19,7 @@ export interface StreamFit {
   fitScore: number; // 0-100
   level: string;
   meaning: string;
+  parentExplanation?: string | null;
   weights: Partial<Record<TraitKey, number>>;
 }
 
@@ -35,13 +37,19 @@ function fitScore(weights: Partial<Record<TraitKey, number>>, profile: TraitScor
 export interface StreamFitResult {
   ranked: StreamFit[]; // all sub-streams, highest fit first
   top3: StreamFit[]; // best qualifying (>= FIT_QUALIFYING_MIN) sub-streams, up to 3
+  // Class 11 & 12: how well the student's own current sub-stream fits (null when unknown).
+  current?: StreamFit | null;
 }
 
-export function scoreStreamFit(profile: TraitScoreMap): StreamFitResult {
+export function scoreStreamFit(
+  profile: TraitScoreMap,
+  bands: GradeBand[] = FIT_BANDS,
+  currentSubStreamLabel?: string | null
+): StreamFitResult {
   const ranked = scoringData.streamWeights
     .map((s): StreamFit => {
       const score = fitScore(s.weights, profile);
-      const { level, meaning } = gradeByFloor(score, FIT_BANDS);
+      const { level, meaning, parentExplanation } = bandByFloor(score, bands);
       return {
         mainStream: s.mainStream,
         subStream: s.subStream,
@@ -52,6 +60,7 @@ export function scoreStreamFit(profile: TraitScoreMap): StreamFitResult {
         fitScore: score,
         level,
         meaning,
+        parentExplanation: parentExplanation ?? null,
         weights: s.weights,
       };
     })
@@ -60,5 +69,7 @@ export function scoreStreamFit(profile: TraitScoreMap): StreamFitResult {
   // Only recommend sub-streams meeting the required Fit Score — fewer than 3 if that's
   // all that qualifies (Construct PDF: weak-fit options "would not have been considered").
   const top3 = ranked.filter((s) => s.fitScore >= FIT_QUALIFYING_MIN).slice(0, 3);
-  return { ranked, top3 };
+  const wanted = currentSubStreamLabel?.trim().toLowerCase();
+  const current = wanted ? (ranked.find((s) => s.subStream.trim().toLowerCase() === wanted) ?? null) : null;
+  return { ranked, top3, current };
 }

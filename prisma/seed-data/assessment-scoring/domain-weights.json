@@ -4,6 +4,7 @@
     "industry": "Data Science & Artificial Intelligence",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Data Science & Artificial Intelligence is best suited to students who bring curiosity and analytical thinking, clear, logical thinking, strong number sense, the ability to adapt and learn quickly, and discipline and reliability. Within the Information Technology & Digital cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -18,6 +19,7 @@
     "industry": "Food & Agriculture",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Food & Agriculture is best suited to students who bring practical, hands-on skill, curiosity and analytical thinking, discipline and reliability, clear, logical thinking, and empathy and people skills. Within the Food & Agriculture cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -32,6 +34,7 @@
     "industry": "Architecture",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Architecture is best suited to students who bring creativity and original thinking, strong visual and spatial thinking, practical, hands-on skill, discipline and reliability, and clear, logical thinking. Within the Engineering cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 20.0,
@@ -42,10 +45,11 @@
     }
   },
   {
-    "cluster": "Media & Entertainment",
+    "cluster": "Creative Arts, Design & Media",
     "industry": "Media & Communication",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Media & Communication is best suited to students who bring creativity and original thinking, social energy and communication, strong verbal and language skills, empathy and people skills, and curiosity and openness to new ideas. Within the Media & Entertainment cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 35.0,
@@ -56,10 +60,11 @@
     }
   },
   {
-    "cluster": "Arts, Design & Creative",
+    "cluster": "Creative Arts, Design & Media",
     "industry": "Design, Animation & Graphics",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Design, Animation & Graphics is best suited to students who bring creativity and original thinking, strong visual and spatial thinking, curiosity and openness to new ideas, discipline and reliability, and the ability to adapt and learn quickly. Within the Arts, Design & Creative cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 35.0,
@@ -74,6 +79,7 @@
     "industry": "Medicine",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Medicine is best suited to students who bring curiosity and analytical thinking, discipline and reliability, calmness and emotional balance, empathy and people skills, and clear, logical thinking. Within the Healthcare & Wellness cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -88,6 +94,7 @@
     "industry": "Marketing & Advertisement",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Marketing & Advertisement is best suited to students who bring confidence and initiative, social energy and communication, creativity and original thinking, strong verbal and language skills, and comfort with risk and uncertainty. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 20.0,
@@ -102,6 +109,7 @@
     "industry": "Sales & Management",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Sales & Management is best suited to students who bring confidence and initiative, social energy and communication, empathy and people skills, calmness and emotional balance, and strong verbal and language skills. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 20.0,
@@ -116,6 +124,7 @@
     "industry": "Finance & Banking",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Finance & Banking is best suited to students who bring organization and attention to detail, strong number sense, discipline and reliability, clear, logical thinking, and confidence and initiative. Within the Finance cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 5.0,
@@ -130,6 +139,7 @@
     "industry": "Economics",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Economics is best suited to students who bring curiosity and analytical thinking, strong number sense, clear, logical thinking, strong verbal and language skills, and discipline and reliability. Within the Finance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -144,6 +154,7 @@
     "industry": "Hotel Management",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Hotel Management is best suited to students who bring empathy and people skills, social energy and communication, organization and attention to detail, calmness and emotional balance, and warmth and cooperation. Within the Business, Sales & Management cluster, your empathy and ability to connect with people is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 35.0,
@@ -158,6 +169,7 @@
     "industry": "Engineering",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Engineering is best suited to students who bring practical, hands-on skill, curiosity and analytical thinking, clear, logical thinking, strong number sense, and discipline and reliability. Within the Engineering cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -172,6 +184,7 @@
     "industry": "Ethical Hacking",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Ethical Hacking is best suited to students who bring curiosity and analytical thinking, clear, logical thinking, the ability to adapt and learn quickly, practical, hands-on skill, and discipline and reliability. Within the Information Technology & Digital cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 15.0,
@@ -182,10 +195,11 @@
     }
   },
   {
-    "cluster": "Aviation",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Aviation",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Aviation is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, strong visual and spatial thinking, and organization and attention to detail. Within the Aviation cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -200,6 +214,7 @@
     "industry": "Computer Applications & IT",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Computer Applications & IT is best suited to students who bring organization and attention to detail, clear, logical thinking, curiosity and analytical thinking, the ability to adapt and learn quickly, and strong number sense. Within the Information Technology & Digital cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 20.0,
@@ -214,6 +229,7 @@
     "industry": "Nutrition & Fitness",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Nutrition & Fitness is best suited to students who bring empathy and people skills, curiosity and analytical thinking, practical, hands-on skill, discipline and reliability, and warmth and cooperation. Within the Healthcare & Wellness cluster, your empathy and ability to connect with people is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 20.0,
@@ -228,6 +244,7 @@
     "industry": "Education & Training",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Education & Training is best suited to students who bring empathy and people skills, strong verbal and language skills, warmth and cooperation, discipline and reliability, and social energy and communication. Within the Social Science & Education cluster, your empathy and ability to connect with people is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 35.0,
@@ -238,10 +255,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Distribution & Logistics",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Distribution & Logistics is best suited to students who bring organization and attention to detail, practical, hands-on skill, discipline and reliability, clear, logical thinking, and strong number sense. Within the Logistics & Maritime cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -256,6 +274,7 @@
     "industry": "Psychology",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Psychology is best suited to students who bring curiosity and analytical thinking, empathy and people skills, warmth and cooperation, calmness and emotional balance, and strong verbal and language skills. Within the Healthcare & Wellness cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -270,6 +289,7 @@
     "industry": "Language",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Language is best suited to students who bring creativity and original thinking, strong verbal and language skills, curiosity and openness to new ideas, empathy and people skills, and warmth and cooperation. Within the Social Science & Education cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 35.0,
@@ -284,6 +304,7 @@
     "industry": "Social Services & Humanities",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Social Services & Humanities is best suited to students who bring empathy and people skills, warmth and cooperation, calmness and emotional balance, strong verbal and language skills, and curiosity and openness to new ideas. Within the Social Science & Education cluster, your empathy and ability to connect with people is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 35.0,
@@ -298,6 +319,7 @@
     "industry": "Commerce & Accounts",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Commerce & Accounts is best suited to students who bring organization and attention to detail, strong number sense, discipline and reliability, clear, logical thinking, and confidence and initiative. Within the Finance cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 5.0,
@@ -312,6 +334,7 @@
     "industry": "Political Science",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Political Science is best suited to students who bring curiosity and analytical thinking, strong verbal and language skills, empathy and people skills, confidence and initiative, and curiosity and openness to new ideas. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -326,6 +349,7 @@
     "industry": "Civil Services",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Civil Services is best suited to students who bring empathy and people skills, discipline and reliability, calmness and emotional balance, strong verbal and language skills, and confidence and initiative. Within the Law & Governance cluster, your empathy and ability to connect with people is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 35.0,
@@ -340,6 +364,7 @@
     "industry": "Defence",
     "domain": "Armed Forces – Officer",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Defence is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, clear, logical thinking, and confidence in making decisions. Within the Law & Governance cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -353,6 +378,7 @@
     "industry": "Defence",
     "domain": "Armed Forces – Soldier",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Defence is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, clear, logical thinking, and confidence in making decisions. Within the Law & Governance cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -366,6 +392,7 @@
     "industry": "Defence",
     "domain": "Technical Roles",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Defence is best suited to students who bring practical, hands-on skill, clear, logical thinking, discipline and reliability, calmness and emotional balance, and confidence in making decisions. Within the Law & Governance cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 30.0,
@@ -379,6 +406,7 @@
     "industry": "Defence",
     "domain": "Intelligence",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Defence is best suited to students who bring curiosity and analytical thinking, discipline and reliability, calmness and emotional balance, clear, logical thinking, and confidence in making decisions. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 30.0,
@@ -392,6 +420,7 @@
     "industry": "Defence",
     "domain": "R&D",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Defence is best suited to students who bring curiosity and analytical thinking, clear, logical thinking, calmness and emotional balance, discipline and reliability, and the ability to adapt and learn quickly. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 30.0,
@@ -406,6 +435,7 @@
     "industry": "Defence",
     "domain": "Paramilitary",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Defence is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, clear, logical thinking, and confidence in making decisions. Within the Law & Governance cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -419,6 +449,7 @@
     "industry": "Defence",
     "domain": "Special Forces",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Defence is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, clear, logical thinking, and confidence in making decisions. Within the Law & Governance cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -432,6 +463,7 @@
     "industry": "Defence",
     "domain": "Administration",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Defence is best suited to students who bring organization and attention to detail, discipline and reliability, calmness and emotional balance, strong verbal and language skills, and confidence in making decisions. Within the Law & Governance cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "CONVENTIONAL": 30.0,
@@ -445,6 +477,7 @@
     "industry": "Defence",
     "domain": "Medical",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Defence is best suited to students who bring curiosity and analytical thinking, discipline and reliability, calmness and emotional balance, clear, logical thinking, and warmth and cooperation. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 30.0,
@@ -459,6 +492,7 @@
     "industry": "Defence",
     "domain": "Cyber Warfare",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Defence is best suited to students who bring curiosity and analytical thinking, clear, logical thinking, calmness and emotional balance, discipline and reliability, and the ability to adapt and learn quickly. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -473,6 +507,7 @@
     "industry": "Maths & Statistics",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Maths & Statistics is best suited to students who bring curiosity and analytical thinking, strong number sense, clear, logical thinking, discipline and reliability, and the ability to adapt and learn quickly. Within the STEM Career cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -487,6 +522,7 @@
     "industry": "Law",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Law is best suited to students who bring curiosity and analytical thinking, strong verbal and language skills, clear, logical thinking, discipline and reliability, and confidence and initiative. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -497,10 +533,11 @@
     }
   },
   {
-    "cluster": "Arts, Design & Creative",
+    "cluster": "Creative Arts, Design & Media",
     "industry": "Applied Arts",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Applied Arts is best suited to students who bring creativity and original thinking, practical, hands-on skill, curiosity and openness to new ideas, discipline and reliability, and strong visual and spatial thinking. Within the Arts, Design & Creative cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -515,6 +552,7 @@
     "industry": "Applied Medicine",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Applied Medicine is best suited to students who bring curiosity and analytical thinking, empathy and people skills, discipline and reliability, calmness and emotional balance, and warmth and cooperation. Within the Healthcare & Wellness cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -529,6 +567,7 @@
     "industry": "Allied Medicine",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Allied Medicine is best suited to students who bring curiosity and analytical thinking, empathy and people skills, discipline and reliability, calmness and emotional balance, and warmth and cooperation. Within the Healthcare & Wellness cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -543,6 +582,7 @@
     "industry": "Life Science & Environment",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Life Science & Environment is best suited to students who bring curiosity and analytical thinking, practical, hands-on skill, curiosity and openness to new ideas, discipline and reliability, and clear, logical thinking. Within the Food & Agriculture cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -553,10 +593,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Deck",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, calmness and emotional balance, discipline and reliability, strong visual and spatial thinking, and confidence in making decisions. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -566,10 +607,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Engine",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, discipline and reliability, calmness and emotional balance, clear, logical thinking, and confidence in making decisions. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -579,10 +621,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Electrical",
     "weightSum": 95.0,
+    "decisionConfidenceWeight": 5.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, discipline and reliability, calmness and emotional balance, clear, logical thinking, and confidence in making decisions. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 30.0,
@@ -592,10 +635,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Catering",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, discipline and reliability, warmth and cooperation, calmness and emotional balance, and confidence in making decisions. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -605,10 +649,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Specialized",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, discipline and reliability, calmness and emotional balance, clear, logical thinking, and strong visual and spatial thinking. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -619,10 +664,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Logistics",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Merchant Navy is best suited to students who bring organization and attention to detail, discipline and reliability, calmness and emotional balance, strong number sense, and confidence in making decisions. Within the Logistics & Maritime cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "CONVENTIONAL": 30.0,
@@ -632,10 +678,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Safety & Research",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Merchant Navy is best suited to students who bring curiosity and analytical thinking, discipline and reliability, calmness and emotional balance, clear, logical thinking, and confidence in making decisions. Within the Logistics & Maritime cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 30.0,
@@ -645,10 +692,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Cruise",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Merchant Navy is best suited to students who bring practical, hands-on skill, warmth and cooperation, discipline and reliability, calmness and emotional balance, and social energy and communication. Within the Logistics & Maritime cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -659,10 +707,11 @@
     }
   },
   {
-    "cluster": "Logistics & Maritime",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Merchant Navy",
     "domain": "Future Maritime",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Merchant Navy is best suited to students who bring curiosity and analytical thinking, discipline and reliability, calmness and emotional balance, the ability to adapt and learn quickly, and clear, logical thinking. Within the Logistics & Maritime cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 30.0,
@@ -677,6 +726,7 @@
     "industry": "Physical Science",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Physical Science is best suited to students who bring curiosity and analytical thinking, strong number sense, clear, logical thinking, practical, hands-on skill, and discipline and reliability. Within the STEM Career cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 15.0,
@@ -687,10 +737,11 @@
     }
   },
   {
-    "cluster": "Arts, Design & Creative",
+    "cluster": "Creative Arts, Design & Media",
     "industry": "Performing Arts",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Performing Arts is best suited to students who bring creativity and original thinking, social energy and communication, curiosity and openness to new ideas, calmness and emotional balance, and empathy and people skills. Within the Arts, Design & Creative cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 35.0,
@@ -701,10 +752,11 @@
     }
   },
   {
-    "cluster": "Aviation",
+    "cluster": "Mobility, Transportation & Logistics",
     "industry": "Cabin Crew",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Cabin Crew is best suited to students who bring social energy and communication, empathy and people skills, warmth and cooperation, calmness and emotional balance, and organization and attention to detail. Within the Aviation cluster, your social energy and communication is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 25.0,
@@ -719,6 +771,7 @@
     "industry": "Entrepreneurship",
     "domain": "Startup Founding",
     "weightSum": 85.0,
+    "decisionConfidenceWeight": 15.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, comfort with risk and uncertainty, the ability to work independently, confidence in making decisions, and the ability to adapt and learn quickly. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 35.0,
@@ -732,6 +785,7 @@
     "industry": "Entrepreneurship",
     "domain": "Tech Entrepreneurship",
     "weightSum": 85.0,
+    "decisionConfidenceWeight": 15.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, curiosity and analytical thinking, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 20.0,
@@ -745,6 +799,7 @@
     "industry": "Entrepreneurship",
     "domain": "Creative Entrepreneurship",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, creativity and original thinking, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 25.0,
@@ -758,6 +813,7 @@
     "industry": "Entrepreneurship",
     "domain": "Business Entrepreneurship",
     "weightSum": 85.0,
+    "decisionConfidenceWeight": 15.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, comfort with risk and uncertainty, the ability to work independently, confidence in making decisions, and discipline and reliability. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 35.0,
@@ -771,6 +827,7 @@
     "industry": "Entrepreneurship",
     "domain": "Social Entrepreneurship",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, empathy and people skills, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 25.0,
@@ -784,6 +841,7 @@
     "industry": "Entrepreneurship",
     "domain": "Franchise Business",
     "weightSum": 85.0,
+    "decisionConfidenceWeight": 15.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, organization and attention to detail, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 35.0,
@@ -797,6 +855,7 @@
     "industry": "Entrepreneurship",
     "domain": "Investment Entrepreneurship",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, strong number sense, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 35.0,
@@ -810,6 +869,7 @@
     "industry": "Entrepreneurship",
     "domain": "Food Entrepreneurship",
     "weightSum": 85.0,
+    "decisionConfidenceWeight": 15.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, practical, hands-on skill, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 20.0,
@@ -823,6 +883,7 @@
     "industry": "Entrepreneurship",
     "domain": "Manufacturing",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, practical, hands-on skill, discipline and reliability, comfort with risk and uncertainty, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -836,6 +897,7 @@
     "industry": "Entrepreneurship",
     "domain": "Wellness Entrepreneurship",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, empathy and people skills, comfort with risk and uncertainty, the ability to work independently, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 25.0,
@@ -849,6 +911,7 @@
     "industry": "Entrepreneurship",
     "domain": "Education Entrepreneurship",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, empathy and people skills, comfort with risk and uncertainty, the ability to work independently, and the ability to adapt and learn quickly. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "SOCIAL": 25.0,
@@ -863,6 +926,7 @@
     "industry": "Entrepreneurship",
     "domain": "Real Estate",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, organization and attention to detail, strong number sense, comfort with risk and uncertainty, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ENTERPRISING": 35.0,
@@ -876,6 +940,7 @@
     "industry": "Entrepreneurship",
     "domain": "Future Entrepreneurship",
     "weightSum": 90.0,
+    "decisionConfidenceWeight": 10.0,
     "explanation": "Entrepreneurship is best suited to students who bring confidence and initiative, curiosity and analytical thinking, the ability to adapt and learn quickly, comfort with risk and uncertainty, and confidence in making decisions. Within the Business, Sales & Management cluster, your confidence, initiative and leadership is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 20.0,
@@ -889,6 +954,7 @@
     "industry": "Actuarial Science",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Actuarial Science is best suited to students who bring organization and attention to detail, strong number sense, clear, logical thinking, curiosity and analytical thinking, and discipline and reliability. Within the Finance cluster, your organization and attention to detail is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 15.0,
@@ -903,6 +969,7 @@
     "industry": "Culinary Arts",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Culinary Arts is best suited to students who bring practical, hands-on skill, creativity and original thinking, discipline and reliability, calmness and emotional balance, and warmth and cooperation. Within the Business, Sales & Management cluster, your hands-on, practical approach is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 35.0,
@@ -917,6 +984,7 @@
     "industry": "Geography",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Geography is best suited to students who bring curiosity and analytical thinking, practical, hands-on skill, strong visual and spatial thinking, curiosity and openness to new ideas, and discipline and reliability. Within the Social Science & Education cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "REALISTIC": 25.0,
@@ -927,10 +995,11 @@
     }
   },
   {
-    "cluster": "Media & Entertainment",
+    "cluster": "Creative Arts, Design & Media",
     "industry": "Film Making",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Film Making is best suited to students who bring creativity and original thinking, confidence and initiative, curiosity and openness to new ideas, empathy and people skills, and the ability to adapt and learn quickly. Within the Media & Entertainment cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "ARTISTIC": 35.0,
@@ -945,6 +1014,7 @@
     "industry": "International Relations",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "International Relations is best suited to students who bring curiosity and analytical thinking, strong verbal and language skills, empathy and people skills, curiosity and openness to new ideas, and social energy and communication. Within the Law & Governance cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,
@@ -959,6 +1029,7 @@
     "industry": "Museology",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Museology is best suited to students who bring creativity and original thinking, curiosity and analytical thinking, discipline and reliability, curiosity and openness to new ideas, and organization and attention to detail. Within the Social Science & Education cluster, your creativity and original ideas is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 25.0,
@@ -973,6 +1044,7 @@
     "industry": "Sustainability",
     "domain": "All Domains",
     "weightSum": 100.0,
+    "decisionConfidenceWeight": 0.0,
     "explanation": "Sustainability is best suited to students who bring curiosity and analytical thinking, empathy and people skills, curiosity and openness to new ideas, clear, logical thinking, and comfort with risk and uncertainty. Within the Social Science & Education cluster, your curiosity and evidence-based thinking is what tends to make the biggest difference in this line of work.",
     "weights": {
       "INVESTIGATIVE": 35.0,

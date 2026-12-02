@@ -381,4 +381,83 @@ describe("Reports — student assessment report", () => {
       expect(res.status).toBe(401);
     });
   });
+
+  describe("dashboard summary", () => {
+    it("returns the compact summary for the student's own report", async () => {
+      const res = await request(app)
+        .get(`/api/v1/reports/students/${studentAId}/summary`)
+        .set("Authorization", studentAToken);
+      expect(res.status).toBe(200);
+      const b = res.body;
+      expect(b.available).toBe(true);
+      expect(b.studentId).toBe(studentAId);
+      expect(b.championProfile.dominantCareerStyle.code).toHaveLength(3);
+      expect(Array.isArray(b.topIndustries)).toBe(true);
+      expect(Array.isArray(b.topCareers)).toBe(true);
+      expect(b.topCareers.length).toBeLessThanOrEqual(6);
+      // Each career card carries a stable key the wish list can point at (industry|domain|role).
+      for (const card of b.topCareers as { cardKey: string; industry: string; domain: string }[]) {
+        expect(card.cardKey.split("|")).toHaveLength(3);
+        expect(card.cardKey).toContain(card.domain.trim().toLowerCase());
+      }
+      expect(new Set(b.topCareers.map((c: { cardKey: string }) => c.cardKey)).size).toBe(b.topCareers.length);
+      expect(Array.isArray(b.topStreams)).toBe(true);
+      expect(Array.isArray(b.topGraduationPathways)).toBe(true);
+      expect(b).toHaveProperty("finalized");
+      expect(b).toHaveProperty("accepted");
+      expect(b.assessmentSubmittedAt).toBeTruthy();
+      // Not the full report.
+      expect(b.traitMap).toBeUndefined();
+    });
+
+    it("matches the full report's sections", async () => {
+      const full = (await authRequest(app).get(`/api/v1/reports/students/${studentAId}/assessment`)).body;
+      const summary = (await authRequest(app).get(`/api/v1/reports/students/${studentAId}/summary`)).body;
+      expect(summary.championProfile).toEqual(full.championProfile);
+      expect(summary.topIndustries).toEqual(full.careerCompass?.top3Industries ?? []);
+      expect(summary.topStreams).toEqual(full.streamFit.top3);
+      // Same cards (with the same cardKeys) in the full report and the summary.
+      expect(summary.topCareers).toEqual(full.careerCompass?.top6Domains ?? []);
+    });
+
+    it("never closes the case, even at STUDENT_PARENT_FEEDBACK", async () => {
+      const before = await prisma.student.findUnique({ where: { id: studentAId }, select: { workflowStatus: true } });
+      await setStage(studentAId, "STUDENT_PARENT_FEEDBACK");
+      try {
+        const res = await request(app)
+          .get(`/api/v1/reports/students/${studentAId}/summary`)
+          .set("Authorization", studentAToken);
+        expect(res.status).toBe(200);
+        expect(res.body.workflowStatus).toBe("STUDENT_PARENT_FEEDBACK");
+        const after = await prisma.student.findUnique({ where: { id: studentAId }, select: { workflowStatus: true } });
+        expect(after!.workflowStatus).toBe("STUDENT_PARENT_FEEDBACK");
+      } finally {
+        await setStage(studentAId, before!.workflowStatus);
+      }
+    });
+
+    it("returns available:false (not 404) before the assessment is scored", async () => {
+      const res = await request(app)
+        .get(`/api/v1/reports/students/${studentBId}/summary`)
+        .set("Authorization", studentBToken);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        available: false,
+        championProfile: null,
+        topIndustries: [],
+        topCareers: [],
+        topStreams: [],
+        topGraduationPathways: [],
+      });
+    });
+
+    it("403s for another student's summary, 404s for an unknown student", async () => {
+      const other = await request(app)
+        .get(`/api/v1/reports/students/${studentAId}/summary`)
+        .set("Authorization", studentBToken);
+      expect(other.status).toBe(403);
+      const unknown = await authRequest(app).get("/api/v1/reports/students/cjld2cjxh0000qzrmn831i7rn/summary");
+      expect(unknown.status).toBe(404);
+    });
+  });
 });

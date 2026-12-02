@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { asyncHandler } from "../../common/utils/asyncHandler.js";
 import { validate } from "../../common/middlewares/validate.js";
-import { requireStaff, requireStudent } from "../../common/middlewares/auth.js";
-import { ownStudentParam } from "../../common/middlewares/ownership.js";
+import { requireStaff, requireStudent, requireStudentOrStaff } from "../../common/middlewares/auth.js";
+import { counsellorOwnsStudentParam, ownStudentParam } from "../../common/middlewares/ownership.js";
 import { authenticateReportRead } from "../../common/middlewares/reportPdfAuth.js";
 import * as reportsController from "./reports.controller.js";
 import { reportStudentParamsSchema } from "./reports.schema.js";
@@ -17,7 +17,22 @@ reportsRouter.get(
   "/students/:studentId/assessment",
   validate({ params: reportStudentParamsSchema }),
   authenticateReportRead,
+  counsellorOwnsStudentParam,
   asyncHandler(reportsController.getStudentAssessmentReport)
+);
+
+// Student dashboard: a compact read-only summary of the report (champion profile, top
+// industries/careers/streams/graduation pathways, finalized/accepted status). Unlike the
+// full report above, a student fetching this never closes the case, so the dashboard can
+// call it on every load. Returns `available: false` (not 404) before the assessment is
+// scored. Student (own only) or staff.
+reportsRouter.get(
+  "/students/:studentId/summary",
+  ...requireStudentOrStaff,
+  validate({ params: reportStudentParamsSchema }),
+  ownStudentParam,
+  counsellorOwnsStudentParam,
+  asyncHandler(reportsController.getStudentReportSummary)
 );
 
 // Staff download of the kREATE Compass report as a PDF file (Project Students →
@@ -27,6 +42,7 @@ reportsRouter.get(
   "/students/:studentId/pdf",
   ...requireStaff,
   validate({ params: reportStudentParamsSchema }),
+  counsellorOwnsStudentParam,
   asyncHandler(reportsController.downloadStudentReportPdf)
 );
 

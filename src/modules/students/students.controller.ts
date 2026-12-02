@@ -63,6 +63,11 @@ export async function discontinueStudent(req: Request, res: Response): Promise<v
   res.status(200).json(student);
 }
 
+export async function markFollowUpCompleted(req: Request, res: Response): Promise<void> {
+  const student = await studentsService.markFollowUpCompleted(req.params.id as string);
+  res.status(200).json(student);
+}
+
 export async function reinstateStudent(req: Request, res: Response): Promise<void> {
   const student = await studentsService.reinstateStudent(req.params.id as string);
   res.status(200).json(student);

@@ -226,6 +226,11 @@ Base path: `/api/v1/projects`
 | DELETE | `/{id}/purge` | hard-delete, irreversible — only once `CLOSED`/`DELETED` |
 | PATCH | `/{id}/restore` | back to `status: ACTIVE` |
 
+**Counsellor logins** get a scoped view from the two reads: `GET /` returns only the
+projects they're assigned to or have a session in, `hasFlaggedStudent` only reflects *their*
+students (the ones `GET /students` returns to them), and `GET /{id}` 404s for any other
+project. `_count` is still the whole project's. Admin responses are unchanged.
+
 **Create request example:**
 ```json
 {
@@ -697,8 +702,15 @@ Base path: `/api/v1/forms`. Covers the pre-counselling and feedback questionnair
 
 `formType` values: `STUDENT_PROFILE`, `PRE_COUNSELLING_STUDENT`,
 `PRE_COUNSELLING_PARENT`, `FEEDBACK_STUDENT`, `FEEDBACK_PARENT`.
-Currently seeded cohort: `"CLASS_9_10"` (this is a free-text string, not an enum —
-ask the backend team before assuming other cohort values exist).
+Seeded cohorts: `"CLASS_9_10"` (all four form types) and `"CLASS_11_12"` (pre-counselling
+student + parent only — **no feedback forms for 11–12 yet**, so keep requesting
+`FEEDBACK_*` with `cohort=CLASS_9_10`; the feedback questions are shared). This is a
+free-text string, not an enum. The 11–12 student form has 23 questions / 6 sections
+(~10–12 min) and the parent form 23 questions / 5 sections
+(~12–15 min); question codes/`fieldKey`s differ from 9–10 where the content differs, so
+always render from the fetched template, never from hardcoded keys. The strengths grid
+has 19 rows on 11–12 (18 on 9–10), and the parent grid uses a 3-point scale
+(`clearly`/`somewhat`/`not_really`).
 
 `STUDENT_PROFILE` has **no questions** — that content lives on the `Student` record
 directly (father/mother details, contact info — see §6), not as a form. Fetching it
@@ -887,6 +899,14 @@ to send/remind the parent's pre-counselling or feedback link.
 ```
 `preCounsellingComplete` / `feedbackComplete` are `true` only when **both** the student
 and parent side are submitted. 404 if the student doesn't exist.
+
+> **Cohort is derived server-side.** For forms and the assessment you can omit `cohort`
+> and the server uses the student's class (11/12 → `CLASS_11_12`, else `CLASS_9_10`); the
+> public parent link can fetch the template with `?studentId=` instead. Assessment banks
+> are further split by stream for Class 11/12 (`CLASS_11_12_SCIENCE` / `_COMMERCE` /
+> `_HUMANITIES`, 87 questions incl. a Decision Confidence cognitive trait) — each question
+> and attempt carries the bank code in `cohort`, and a 11/12 report's cognitive layer has
+> 4 traits instead of 3. Feedback forms are shared and stay on `CLASS_9_10`.
 
 ---
 
@@ -1084,6 +1104,37 @@ the empty case (no qualifying recommendation → prompt for counsellor review). 
 unfiltered lists are still available under `streamFit.ranked`, `graduationPathways.ranked`,
 and `careerFit.rankedDomains` if you need to show every scored option with its grade.
 
+**Counsellor scoping.** A COUNSELLOR login can only read/act on a student it has a session with — the same set `GET /students` returns. That covers the full report, the report PDF, the summary, and every `/counsellor-chart/students/:id` route (read, PDF, save, finalize, mirror-pair amend/revert). Any other student is a `404 Student not found`. Admins and the student themselves are unaffected.
+
+**Student dashboard → `GET /reports/students/:id/summary`, not the full report.** A
+student's own fetch of `GET /reports/students/:id/assessment` is the "report delivered"
+trigger that closes the case (`STUDENT_PARENT_FEEDBACK` → `CLOSED`), so don't call it on a
+dashboard that loads on every visit — use the summary instead, and call the full report
+only when the student actually opens it. The summary never changes the workflow status and
+works before the assessment is scored:
+
+```json
+{
+  "studentId": "cm...",
+  "workflowStatus": "SESSION_2_COMPLETED",
+  "available": true,
+  "finalized": true,
+  "accepted": false,
+  "acceptedAt": null,
+  "assessmentSubmittedAt": "2026-11-20T09:15:00.000Z",
+  "championProfile": { "dominantCareerStyle": { "code": "ISA", "..." : "..." }, "dominantPersonalityStyle": { "..." : "..." } },
+  "topIndustries": [{ "cluster": "...", "industry": "...", "domain": "...", "fitScore": 78.5, "level": "Strong Fit", "streamRequirement": "..." }],
+  "topCareers": [{ "industry": "...", "domain": "...", "fitScore": 78.5, "representativeCareer": { "jobRole": "...", "..." : "..." }, "addedByCounsellor": false }],
+  "topStreams": [{ "mainStream": "...", "subStream": "...", "..." : "..." }],
+  "topGraduationPathways": [{ "mainStream": "...", "subStream": "...", "..." : "..." }]
+}
+```
+
+Before the assessment is scored it's `available: false`, `championProfile: null`, every
+list `[]`, and the timestamps `null` — still `200`, so one call drives the "not ready yet"
+state. The lists are the same (possibly short) lists as the full report — see the
+Fit-qualifying note above.
+
 ### 8.5 SCRI Band Guidance
 
 `GET /api/v1/scri-band-guidance` — static reference data (4 rows, one per SCRI band),
@@ -1193,7 +1244,7 @@ create/update use ids (see §9.4).
 `GET /filters`
 ```json
 {
-  "clusters": [{ "id": "cm...", "name": "Arts, Design & Creative" }, ...],
+  "clusters": [{ "id": "cm...", "name": "Creative Arts, Design & Media" }, ...],
   "industries": [{ "id": "cm...", "name": "Actuarial Science", "clusterId": "cm..." }, ...],
   "domains": [{ "id": "cm...", "name": "...", "industryId": "cm..." }, ...],
   "aiResilienceGrades": ["LOW", "MEDIUM", "HIGH", "VERY_HIGH"]
@@ -1837,6 +1888,50 @@ versions.
 
 ---
 
+## 12A. Career news, Ask Us & Career Portfolio
+
+Replace the mock stores (`careerNews.store`, `careerPortfolio.store`) and the fake "send" in
+`AskUs` with these. Full route list in `docs/api-list.md`.
+
+### News — `/api/v1/career-news`
+```json
+// GET → newest first (sort client-side if you like; search stays client-side)
+[{ "id": "cm...", "heading": "…", "description": "…", "link": "https://…", "imageUrl": "https://…", "postedAt": "2026-11-24T00:00:00.000Z" }]
+// POST (Super Admin only) — same fields minus id/postedAt; 400 if link isn't http(s)
+{ "heading": "…", "description": "…", "link": "https://…", "imageUrl": "https://…" }
+```
+`imageUrl` can be a URL **or** the data URL your upload already produces (PNG/JPEG/WebP/GIF,
+~2MB max, no SVG). There's no file storage yet, so keep resizing images client-side before
+upload. `DELETE /career-news/{id}` → `204`. Only show Add/Delete for `super_admin`; the API
+enforces it anyway (403).
+
+### Ask Us — `POST /api/v1/ask-us`
+```json
+{ "question": "What does a data scientist do?" }      // 1–500 chars
+// 201 → { "id": "cm...", "submittedAt": "…", "replyTo": "student@school.example" }
+```
+Show the success state from `replyTo` (the asker's login email — the "we'll reply to …"
+line). Handle `429` (too many questions this hour) and `502` (couldn't send — **don't**
+show the success screen). Students and counsellors only.
+
+### Career Portfolio — `/api/v1/students/me/portfolio` (student only)
+```json
+// GET →
+{ "items": [{ "id": "cm...", "category": "projects", "title": "School Website (Prototype)",
+              "description": "…", "tags": ["Web", "HTML"], "date": "2026-08" }],
+  "wishList": ["aviation|commercial pilot…", ""] }
+// POST /items   { "category": "skills", "title": "Public Speaking", "date": "2026-07" }   → 201 item
+// PATCH /items/{id}   any of title / description / tags / date  (category can't change)
+// DELETE /items/{id}  → 204
+// PUT /wish-list      { "wishList": ["<cardKey>", ""] }
+```
+Same shapes and limits as the mock store (title 80, description 240, 6 tags, `YYYY-MM`).
+**Wish list ids are `cardKey`s**: the report's career cards (`careerCompass.top6Domains[]`,
+and `topCareers[]` on `GET /reports/students/:id/summary`) each carry a `cardKey` string —
+store/compare that instead of the mock `cc-3` ids. A saved key whose card no longer exists
+(the counsellor edited the Career Compass) simply doesn't match any card; show that slot as
+empty.
+
 ## 13. Not built yet — don't integrate against these
 
 Do **not** start frontend work assuming these exist. Ask the backend team for status
@@ -1928,3 +2023,16 @@ If anything in this doc doesn't match what you're actually seeing from the API,
 **trust the API and Swagger (`/docs`) over this doc** — flag the mismatch to the
 backend team so this gets corrected. This file is maintained alongside the code but
 can lag by a commit or two.
+
+
+## Stream & sub-stream (Class 11/12)
+
+`PATCH /students/me` (profile form, `DRAFT` only) takes `stream` + `subStream` for Class 11/12 students — send both, or neither. It also accepts an optional free-text `firstLanguage` (e.g. `"English"`), which pre-fills the First Language row in the pre-counselling form via the template's `prefill`. The API stores and returns **codes** (`"stream": "SCIENCE", "subStream": "PCM"`); the display labels are also accepted on input, so the current label-sending form keeps working, but switch to codes when convenient. `GET /students/me` adds `streamLabel`/`subStreamLabel` for display.
+
+```json
+PATCH /api/v1/students/me
+{ "stream": "COMMERCE", "subStream": "COMMERCE_WITH_MATHS" }   // 400 if the pair doesn't match, or the student is Class 9/10
+```
+
+- Existing Class 11/12 students have `stream: null` until they fill the form — prompt them. `confirm-profile` returns 400 until both are set; the assessment (`GET /assessment/questions`, `POST /assessment/attempts`) returns **409 "Profile stream not set"**.
+- Full code/label table: `docs/api-list.md` → "Stream & sub-stream".

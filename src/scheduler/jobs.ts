@@ -133,6 +133,7 @@ function resolveNudgeTemplates(stage: DerivedStage, reason: FlagReason | null): 
     case "ASSESSMENT_PENDING":
       return { student: "ASSESSMENT_REMINDER_STUDENT", parent: "ASSESSMENT_REMINDER_PARENT" };
     case "ASSESSMENT_COMPLETED": // needs to book a session
+    case "SESSION_CANCELLED": // cancelled, needs to rebook
       return { student: "SESSION_SCHEDULING_REMINDER_STUDENT", parent: "SESSION_SCHEDULING_REMINDER_PARENT" };
     case "FEEDBACK_STUDENT": // student feedback in, parent's pending
       return {

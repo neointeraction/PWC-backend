@@ -11,8 +11,9 @@ export function createConsoleProvider(): EmailProvider {
       const attachmentNote = email.attachments?.length
         ? ` attachments=[${email.attachments.map((a) => a.filename).join(", ")}]`
         : "";
+      const replyToNote = email.replyTo ? ` replyTo=${email.replyTo}` : "";
       console.log(
-        `[email:console] to=${email.to} subject="${email.subject}" messageId=${providerMessageId}${attachmentNote}\n${email.text}`
+        `[email:console] to=${email.to}${replyToNote} subject="${email.subject}" messageId=${providerMessageId}${attachmentNote}\n${email.text}`
       );
       return { providerMessageId };
     },

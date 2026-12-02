@@ -1234,5 +1234,39 @@ describe("Sessions API", () => {
         ["counsellor-b@test.example", "SESSION_SCHEDULED_CONFIRMATION_COUNSELLOR"],
       ]);
     });
+
+    it("claims the counsellor's open slot at that time instead of leaving a duplicate open slot", async () => {
+      const student = await createStudent(null);
+      const slot = await prisma.counsellorSlot.create({
+        data: { counsellorId: counsellorAId, projectId, slotDate: student.date, startTime: "10:00", endTime: "10:45" },
+      });
+
+      const res = await authRequest(app).post("/api/v1/sessions").send(manualBody(student));
+      expect(res.status).toBe(201);
+
+      const after = await prisma.counsellorSlot.findUnique({ where: { id: slot.id } });
+      expect(after?.status).toBe("BOOKED");
+      expect(after?.sessionId).toBe(res.body.id);
+
+      // Cancelling releases it back to OPEN, like any slot-backed session.
+      const cancel = await authRequest(app)
+        .post(`/api/v1/sessions/${res.body.id}/cancel`)
+        .send({ reason: "COUNSELLOR_UNAVAILABLE", initiatedBy: "ADMIN" });
+      expect(cancel.status).toBe(200);
+      const released = await prisma.counsellorSlot.findUnique({ where: { id: slot.id } });
+      expect(released?.status).toBe("OPEN");
+      expect(released?.sessionId).toBeNull();
+    });
+
+    it("rejects booking into a slot another session already holds", async () => {
+      const student = await createStudent(null);
+      await prisma.counsellorSlot.create({
+        data: { counsellorId: counsellorAId, projectId, slotDate: student.date, startTime: "10:00", endTime: "10:45", status: "BOOKED" },
+      });
+
+      const res = await authRequest(app).post("/api/v1/sessions").send(manualBody(student));
+      expect(res.status).toBe(409);
+      expect(await prisma.session.findFirst({ where: { studentId: student.id } })).toBeNull();
+    });
   });
 });

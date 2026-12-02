@@ -1,4 +1,5 @@
 import {
+  REVERSE_KEYED_CODES,
   RIASEC_FLAG_ALL_LOW,
   RIASEC_FLAG_UNDIFFERENTIATED,
   RIASEC_TRAITS,
@@ -14,8 +15,11 @@ export interface RiasecResult {
   flags: string[];
 }
 
-export function scoreRiasec(answers: AnsweredQuestion[]): RiasecResult {
-  const scores = scoreLikertLayer("RIASEC", RIASEC_TRAITS, answers);
+export function scoreRiasec(
+  answers: AnsweredQuestion[],
+  reverseKeyed: ReadonlySet<string> = REVERSE_KEYED_CODES
+): RiasecResult {
+  const scores = scoreLikertLayer("RIASEC", RIASEC_TRAITS, answers, reverseKeyed);
   const ranking = rankTraits(
     scores.map((s) => ({ trait: s.trait, score: s.score, tieBreak1: -s.neutralCount })),
     TIEBREAK_ORDER.RIASEC
@@ -26,5 +30,6 @@ export function scoreRiasec(answers: AnsweredQuestion[]): RiasecResult {
   if (values.every((v) => v < 45)) flags.push(RIASEC_FLAG_ALL_LOW);
   if (Math.max(...values) - Math.min(...values) < 15) flags.push(RIASEC_FLAG_UNDIFFERENTIATED);
 
-  return { scores, ranking, flags };
+  // RIASEC and Big Five share the two labels; never repeat one within a layer.
+  return { scores, ranking, flags: [...new Set(flags)] };
 }

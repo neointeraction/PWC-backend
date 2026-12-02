@@ -27,6 +27,7 @@ export function createMailgunProvider(): EmailProvider {
         subject: email.subject,
         html: email.html,
         text: email.text,
+        ...(email.replyTo ? { "h:Reply-To": email.replyTo } : {}),
         ...(email.inlineImages?.length
           ? {
               inline: email.inlineImages.map((image) => ({

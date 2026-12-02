@@ -1,4 +1,5 @@
 import {
+  REVERSE_KEYED_CODES,
   BIG_FIVE_FLAG_ALL_LOW,
   BIG_FIVE_FLAG_BALANCED,
   BIG_FIVE_TRAITS,
@@ -14,8 +15,11 @@ export interface BigFiveResult {
   flags: string[];
 }
 
-export function scoreBigFive(answers: AnsweredQuestion[]): BigFiveResult {
-  const scores = scoreLikertLayer("BIG_FIVE", BIG_FIVE_TRAITS, answers);
+export function scoreBigFive(
+  answers: AnsweredQuestion[],
+  reverseKeyed: ReadonlySet<string> = REVERSE_KEYED_CODES
+): BigFiveResult {
+  const scores = scoreLikertLayer("BIG_FIVE", BIG_FIVE_TRAITS, answers, reverseKeyed);
   const ranking = rankTraits(
     scores.map((s) => ({ trait: s.trait, score: s.score, tieBreak1: -s.neutralCount })),
     TIEBREAK_ORDER.BIG_FIVE
@@ -33,5 +37,6 @@ export function scoreBigFive(answers: AnsweredQuestion[]): BigFiveResult {
     flags.push(BIG_FIVE_FLAG_BALANCED);
   }
 
-  return { scores, ranking, flags };
+  // RIASEC and Big Five share the two labels; never repeat one within a layer.
+  return { scores, ranking, flags: [...new Set(flags)] };
 }
