@@ -1275,7 +1275,7 @@ model CounsellorChart {
 
   // Session-local-only fields promoted to server storage — free-text content the
   // frontend already edits, shaped exactly as it sends them (see counsellor-chart.schema.ts).
-  roadmapGrid        Json? // sectionE.roadmapGrid: 9 plain strings (nowSkills..afterAbroad)
+  roadmapGrid        Json? // sectionE.roadmapGrid: 9 plain strings (nowSkills..afterAbroad) + optional tasks lists
   careerDnaNarrative Json? // sectionB.careerDnaNarrative: 5 plain strings
   whyThisStream      Json? // sectionC.whyThisStream1/2: pair of plain strings
 
@@ -1427,6 +1427,18 @@ enum PortfolioCategory {
   ACHIEVEMENTS
 }
 
+enum PortfolioItemSource {
+  STUDENT
+  COUNSELLOR
+}
+
+enum PortfolioStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  DISCONTINUED
+}
+
 // One entry on a student's Career Portfolio (text only). `date` is the UI's "Month" picker
 // value, "YYYY-MM", kept as a string.
 model PortfolioItem {
@@ -1438,9 +1450,16 @@ model PortfolioItem {
   description String            @default("") @db.VarChar(240)
   tags        String[]
   date        String            @db.VarChar(7)
+  // COUNSELLOR rows are synced from sectionE.roadmapGrid.tasks on chart save (chartTaskId =
+  // the task's id). The counsellor owns title/description/tags/category; the student owns
+  // `status` and `date` (= completion month, "" until set). STUDENT rows have a null status.
+  source      PortfolioItemSource @default(STUDENT)
+  status      PortfolioStatus?
+  chartTaskId String?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
+  @@unique([studentId, chartTaskId])
   @@index([studentId, category])
   @@map("portfolio_items")
 }

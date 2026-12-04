@@ -20,6 +20,9 @@ const tags = z
   .refine((t) => new Set(t).size === t.length, "Tags must be unique");
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Must be YYYY-MM");
 
+export const PORTFOLIO_STATUSES = ["not_started", "in_progress", "completed", "discontinued"] as const;
+export type PortfolioStatusId = (typeof PORTFOLIO_STATUSES)[number];
+
 export const createPortfolioItemSchema = z.object({
   category: z.enum(PORTFOLIO_CATEGORIES),
   title,
@@ -31,7 +34,9 @@ export type CreatePortfolioItemInput = z.infer<typeof createPortfolioItemSchema>
 
 // Category is fixed once created (the edit modal doesn't change it).
 export const updatePortfolioItemSchema = z
-  .object({ title, description, tags, date: month })
+  // `date` may be "" to clear a counsellor task's completion month. `status` is only
+  // meaningful on counsellor-assigned entries (rejected on the student's own).
+  .object({ title, description, tags, date: month.or(z.literal("")), status: z.enum(PORTFOLIO_STATUSES) })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Provide at least one field to update");
 export type UpdatePortfolioItemInput = z.infer<typeof updatePortfolioItemSchema>;

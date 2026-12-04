@@ -5,6 +5,7 @@ import { assembleChart } from "./counsellor-chart.assembler.js";
 import { loadAlignmentGuidance, loadReliabilityMeasureDefinitions, loadScriGuidance } from "./guidance.js";
 import { computeScri } from "./scri.js";
 import type { PutCounsellorChartBody } from "./counsellor-chart.schema.js";
+import { syncChartTasksToPortfolio } from "../portfolio/portfolio.service.js";
 import { fullName } from "../../common/utils/fullName.js";
 
 // Loads (lazily creating) the stored CounsellorChart row and its notes.
@@ -130,6 +131,10 @@ export async function updateCounsellorChart(studentId: string, body: PutCounsell
     decisionOwnership: body.scri?.decisionOwnership ?? existing.scriDecisionOwnership,
   };
   const scri = computeScri(merged);
+
+  if (body.roadmapGrid !== undefined) {
+    await syncChartTasksToPortfolio(studentId, body.roadmapGrid.tasks);
+  }
 
   await prisma.counsellorChart.update({
     where: { studentId },

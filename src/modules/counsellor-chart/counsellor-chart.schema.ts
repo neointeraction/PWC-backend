@@ -31,7 +31,21 @@ export type AmendmentParams = z.infer<typeof amendmentParamsSchema>;
 
 const scriIndicator = z.number().int().min(1).max(4);
 
-// Roadmap grid: 9 plain free-text strings (sectionE.roadmapGrid on the frontend).
+// Counsellor-assigned portfolio tasks (sectionE.roadmapGrid.tasks). Status / completion date
+// are student-owned and live on the student's portfolio, so they are not part of this shape.
+const roadmapTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  actionPlan: z.string(),
+  tags: z.string(), // comma-separated
+  // Which Career Portfolio tab the task lands in (validated per group when synced).
+  category: z
+    .enum(["certifications", "projects", "competitions", "skills", "activities", "achievements"])
+    .optional(),
+});
+
+// Roadmap grid: 9 plain free-text strings (sectionE.roadmapGrid on the frontend), plus
+// the optional task lists.
 const roadmapGridSchema = z.object({
   nowSkills: z.string(),
   nowActivities: z.string(),
@@ -42,6 +56,12 @@ const roadmapGridSchema = z.object({
   afterDegrees: z.string(),
   afterCertifications: z.string(),
   afterAbroad: z.string(),
+  tasks: z
+    .object({
+      skillsActivitiesHabits: z.array(roadmapTaskSchema),
+      certificationsProjectsCompetitions: z.array(roadmapTaskSchema),
+    })
+    .optional(),
 });
 
 // Career DNA narrative: 5 plain free-text strings (sectionB.careerDnaNarrative).

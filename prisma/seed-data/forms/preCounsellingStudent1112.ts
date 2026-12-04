@@ -22,6 +22,7 @@ export const preCounsellingStudent1112Questions: FormQuestionSeed[] = [
     helpText:
       "Write exactly what subjects you are studying. This is not to evaluate you based on marks, but more to know what you may like or dislike.",
     questionType: "MATRIX",
+    isRequired: false,
     options: {
       rows: [
         { key: "stream", label: "Stream", optional: true },
