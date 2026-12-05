@@ -235,7 +235,7 @@ function buildStreamFitFromPersistedTable(
     };
   });
 
-  return { ranked: streamFit.ranked, top3 };
+  return { ranked: streamFit.ranked, top3, current: streamFit.current };
 }
 
 // Career Feasibility is reference text, not a score, and was added after many reports
@@ -463,16 +463,39 @@ export async function getStudentReportSummary(studentId: string) {
       championProfile: null,
       topIndustries: [],
       topCareers: [],
+      roadmapTasks: [],
+      domainFits: [],
       topStreams: [],
       topGraduationPathways: [],
     };
   }
 
   const report = await assembleStudentAssessmentReport(studentId);
+  // Class 11/12 roadmap entries (sectionE.roadmapGrid.tasks, tagged with their phase `cell`)
+  // live on the chart only, so the dashboard reads them from here.
+  const chartRow = await prisma.counsellorChart.findUnique({ where: { studentId }, select: { roadmapGrid: true } });
+  const grid = chartRow?.roadmapGrid as {
+    tasks?: Record<string, { title?: string; actionPlan?: string; category?: string; cell?: string }[] | undefined>;
+  } | null;
+  const roadmapTasks = Object.values(grid?.tasks ?? {})
+    .flatMap((list) => list ?? [])
+    .filter((t) => t.cell && t.title?.trim())
+    .map((t) => {
+      const [first = "", ...rest] = (t.actionPlan ?? "").split("\n");
+      const title = t.title!.trim();
+      return {
+        cell: t.cell as string,
+        title,
+        category: t.category ?? null,
+        // The chart's task box is one free-text field (first line = title); the rest is the description.
+        description: (first.trim() === title ? rest.join("\n") : (t.actionPlan ?? "")).trim(),
+      };
+    });
   return {
     studentId: student.id,
     workflowStatus: student.workflowStatus,
     available: true,
+    roadmapTasks,
     finalized: report.meta.finalized,
     accepted: report.accepted,
     acceptedAt: report.acceptedAt,
@@ -480,6 +503,14 @@ export async function getStudentReportSummary(studentId: string) {
     championProfile: report.championProfile,
     topIndustries: report.careerCompass?.top3Industries ?? [],
     topCareers: report.careerCompass?.top6Domains ?? [],
+    // Slim fit level for every scored domain — lets the dashboard grade any wish-list career
+    // (matched on industry + domain), not just the top 6.
+    domainFits: (report.careerCompass?.rankedDomains ?? []).map((d) => ({
+      industry: d.industry,
+      domain: d.domain,
+      fitScore: d.fitScore,
+      level: d.level,
+    })),
     topStreams: report.streamFit?.top3 ?? [],
     topGraduationPathways: report.graduationPathways?.top3 ?? [],
   };

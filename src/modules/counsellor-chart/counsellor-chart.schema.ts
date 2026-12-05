@@ -54,6 +54,18 @@ const roadmapTaskSchema = z.object({
       "afterDegrees",
       "afterCertifications",
       "afterAbroad",
+      "c11Activities",
+      "c11NextStep",
+      "c11Habits",
+      "c12Skills",
+      "c12Activities",
+      "c12NextStep",
+      "c12Habits",
+      "afterSkills",
+      "afterActivities",
+      "afterExams",
+      "afterNextStep",
+      "afterHabits",
     ])
     .optional(),
 });

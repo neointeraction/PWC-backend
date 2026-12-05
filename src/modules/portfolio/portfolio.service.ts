@@ -108,9 +108,10 @@ export async function updateItem(userId: string, itemId: string, input: UpdatePo
   const item = await getOwnItem(studentId, itemId);
   const { status, ...rest } = input;
   if (item.source === "COUNSELLOR") {
-    // Counsellor-assigned: the student may only set status and completion month.
-    if (rest.title !== undefined || rest.description !== undefined || rest.tags !== undefined) {
-      throw new BadRequestError("Only the status and completion date of a counsellor-assigned entry can be changed");
+    // Counsellor-assigned: the student may edit title/description, status and completion month
+    // (tags stay with the counsellor). A later chart save re-syncs title/description.
+    if (rest.tags !== undefined) {
+      throw new BadRequestError("Tags of a counsellor-assigned entry can't be changed");
     }
   } else if (status !== undefined) {
     throw new BadRequestError("Status applies only to counsellor-assigned entries");
