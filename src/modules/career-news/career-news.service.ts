@@ -13,18 +13,26 @@ const newsSelect = {
 } as const;
 
 // Newest first — the dashboard features the first item and lists the rest.
+// `link` is optional in the DB (NULL) but always serialised as a string ("" = no link): the
+// frontend calls string methods on it (search), so a null would crash the page.
+function toDto<T extends { link: string | null }>(row: T): Omit<T, "link"> & { link: string } {
+  return { ...row, link: row.link ?? "" };
+}
+
 export async function listCareerNews() {
-  return prisma.careerNews.findMany({
+  const rows = await prisma.careerNews.findMany({
     select: newsSelect,
     orderBy: [{ postedAt: "desc" }, { createdAt: "desc" }],
   });
+  return rows.map(toDto);
 }
 
 export async function createCareerNews(input: CreateCareerNewsInput, user: AccessTokenPayload) {
-  return prisma.careerNews.create({
+  const row = await prisma.careerNews.create({
     data: { ...input, createdById: user.sub },
     select: newsSelect,
   });
+  return toDto(row);
 }
 
 export async function deleteCareerNews(id: string): Promise<void> {

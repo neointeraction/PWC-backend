@@ -1,0 +1,1 @@
+ALTER TABLE "career_news" ALTER COLUMN "link" DROP NOT NULL;

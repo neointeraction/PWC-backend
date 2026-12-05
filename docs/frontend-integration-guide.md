@@ -1896,8 +1896,9 @@ Replace the mock stores (`careerNews.store`, `careerPortfolio.store`) and the fa
 ### News — `/api/v1/career-news`
 ```json
 // GET → newest first (sort client-side if you like; search stays client-side)
-[{ "id": "cm...", "heading": "…", "description": "…", "link": "https://…", "imageUrl": "https://…", "postedAt": "2026-11-24T00:00:00.000Z" }]
-// POST (Super Admin only) — same fields minus id/postedAt; 400 if link isn't http(s)
+[{ "id": "cm...", "heading": "…", "description": "…", "link": "https://… or \"\" when none", "imageUrl": "https://…", "postedAt": "2026-11-24T00:00:00.000Z" }]
+// POST (Super Admin only) — same fields minus id/postedAt; `link` is optional (omit/null/"" → stored null);
+// 400 if a given link isn't http(s)
 { "heading": "…", "description": "…", "link": "https://…", "imageUrl": "https://…" }
 ```
 `imageUrl` can be a URL **or** the data URL your upload already produces (PNG/JPEG/WebP/GIF,

@@ -553,8 +553,8 @@ Career Library dashboard news feed. Every logged-in user reads; only the **Super
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/v1/career-news` | Any authenticated user. All items, newest first: `[{ id, heading, description, link, imageUrl, postedAt }]`. Search/featured-item logic is client-side. |
-| POST | `/api/v1/career-news` | **Super Admin.** Body `{ heading (≤140), description, link, imageUrl }`, all required. `link` must be `http(s)://` (anything else → 400). `imageUrl` is an `http(s)` URL **or** a small (~2MB) `data:image/(png\|jpeg\|webp\|gif);base64,…` URL — there's no file storage yet, so the UI's uploaded file goes through as a data URL (SVG is rejected). `postedAt` is set by the server. `201` with the item. |
+| GET | `/api/v1/career-news` | Any authenticated user. All items, newest first: `[{ id, heading, description, link (`""` when none), imageUrl, postedAt }]`. Search/featured-item logic is client-side. |
+| POST | `/api/v1/career-news` | **Super Admin.** Body `{ heading (≤140), description, imageUrl, link? }`. `link` is optional (omit, `null` or `""` = no link, returned as `""`); when given it must be `http(s)://` (anything else → 400). `imageUrl` is an `http(s)` URL **or** a small (~2MB) `data:image/(png\|jpeg\|webp\|gif);base64,…` URL — there's no file storage yet, so the UI's uploaded file goes through as a data URL (SVG is rejected). `postedAt` is set by the server. `201` with the item. |
 | DELETE | `/api/v1/career-news/{id}` | **Super Admin.** `204`; `404` if unknown. No edit endpoint (the UI has none). |
 
 ## Ask Us

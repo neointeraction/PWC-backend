@@ -1392,7 +1392,7 @@ model CareerNews {
   id          String   @id @default(cuid())
   heading     String   @db.VarChar(140)
   description String
-  link        String
+  link        String?
   imageUrl    String
   postedAt    DateTime @default(now())
   createdById String?

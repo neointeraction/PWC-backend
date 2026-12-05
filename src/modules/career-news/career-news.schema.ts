@@ -26,7 +26,11 @@ const dataImageUrl = z
 export const createCareerNewsSchema = z.object({
   heading: z.string().trim().min(1, "Heading is required").max(140),
   description: z.string().trim().min(1, "Description is required").max(5000),
-  link: httpUrl,
+  // Optional: omitted, null or "" all mean "no link" (stored as null).
+  link: z
+    .union([httpUrl, z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (v ? v : null)),
   imageUrl: z.union([httpUrl, dataImageUrl]),
 });
 export type CreateCareerNewsInput = z.infer<typeof createCareerNewsSchema>;

@@ -1862,7 +1862,7 @@ registry.registerPath({
   method: "post",
   path: "/api/v1/career-news",
   tags: newsTag,
-  summary: "Post a news item. Super Admin only. link must be http(s); imageUrl is an http(s) URL or a small (~2MB) PNG/JPEG/WebP/GIF base64 data URL (no file storage yet); heading max 140.",
+  summary: "Post a news item. Super Admin only. link is optional (null/omitted = none), otherwise http(s); imageUrl is an http(s) URL or a small (~2MB) PNG/JPEG/WebP/GIF base64 data URL (no file storage yet); heading max 140.",
   request: { body: { content: { "application/json": { schema: createCareerNewsSchema } } } },
   responses: { 201: { description: "Created item", content: { "application/json": { schema: genericObjectSchema } } }, ...errorResponses },
 });
