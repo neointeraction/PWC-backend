@@ -153,6 +153,7 @@ interface ChartTask {
   actionPlan: string;
   tags: string;
   category?: PortfolioCategoryId;
+  cell?: string;
 }
 export interface ChartTasks {
   skillsActivitiesHabits: ChartTask[];
@@ -163,6 +164,11 @@ const GROUP_CATEGORIES: Record<keyof ChartTasks, PortfolioCategoryId[]> = {
   skillsActivitiesHabits: ["skills", "activities", "achievements"],
   certificationsProjectsCompetitions: ["certifications", "projects", "competitions"],
 };
+
+function stripTitleLine(title: string, actionPlan: string): string {
+  const [first = "", ...rest] = actionPlan.split("\n");
+  return (first.trim() === title.trim() ? rest.join("\n") : actionPlan).trim();
+}
 
 function parseTags(raw: string): string[] {
   const out: string[] = [];
@@ -180,14 +186,17 @@ export async function syncChartTasksToPortfolio(studentId: string, tasks: ChartT
   if (!tasks) return;
   const wanted = (Object.keys(GROUP_CATEGORIES) as (keyof ChartTasks)[]).flatMap((group) =>
     tasks[group]
-      .filter((t) => t.title.trim())
+      // Class 11/12 roadmap entries only reach the portfolio from the Certifications section.
+      .filter((t) => t.title.trim() && (!t.cell || t.cell === "afterCertifications"))
       .map((t) => ({
         chartTaskId: t.id,
         category: toDbCategory(
           t.category && GROUP_CATEGORIES[group].includes(t.category) ? t.category : GROUP_CATEGORIES[group][0]!
         ),
         title: t.title.trim().slice(0, 80),
-        description: t.actionPlan.trim().slice(0, 240),
+        // The chart's task box is one free-text field (first line = title), so drop the
+        // title line from the stored details.
+        description: stripTitleLine(t.title, t.actionPlan).slice(0, 240),
         tags: parseTags(t.tags),
       }))
   );

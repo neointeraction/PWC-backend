@@ -42,6 +42,20 @@ const roadmapTaskSchema = z.object({
   category: z
     .enum(["certifications", "projects", "competitions", "skills", "activities", "achievements"])
     .optional(),
+  // Class 11/12 roadmap section the entry sits in. Only afterCertifications entries sync to
+  // the student's portfolio; the rest live on the chart alone.
+  cell: z
+    .enum([
+      "c11Stream",
+      "c11Exams",
+      "c11Electives",
+      "c11Skills",
+      "c12Exams",
+      "afterDegrees",
+      "afterCertifications",
+      "afterAbroad",
+    ])
+    .optional(),
 });
 
 // Roadmap grid: 9 plain free-text strings (sectionE.roadmapGrid on the frontend), plus
