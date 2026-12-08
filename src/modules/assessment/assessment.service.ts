@@ -46,7 +46,9 @@ const assessmentQuestionSelect = {
 // Class 11/12 students get only the questions tagged for their stream/sub-stream (plus all
 // untagged ones). A question applies when both tag arrays are empty, when `subStreams`
 // contains the student's sub-stream, or — if it has no sub-stream tags — when `streams`
-// contains their stream. Class 9/10 students are not filtered.
+// contains their stream. Class 9/10 students are not filtered. A custom sub-stream (typed
+// under "Others", matching no tag) falls back to the untagged + stream-level questions; the
+// bank itself is picked by stream alone (resolveStudentAssessmentCohort).
 type StreamScope = { className: string; stream: string | null; subStream: string | null };
 
 export function questionScopeWhere(

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { emailSchema, phoneSchema } from "../../common/validators/shared.js";
 import { WORKFLOW_STATUS_ORDER } from "../../common/workflow/workflowStatus.js";
 import { DERIVED_STAGES } from "./studentStage.js";
-import { toStreamCode, toSubStreamCode } from "../../common/constants/streams.js";
+import { SUB_STREAM_MAX_LENGTH, toStreamCode, toSubStreamCode } from "../../common/constants/streams.js";
 
 // Accepts a stable code or a display label (case-insensitive) and normalises to the code.
 const streamSchema = z.string().trim().transform((v, ctx) => {
@@ -11,11 +11,14 @@ const streamSchema = z.string().trim().transform((v, ctx) => {
   if (!code) ctx.addIssue({ code: "custom", message: `Unknown stream "${v}"` });
   return code ?? z.NEVER;
 });
-const subStreamSchema = z.string().trim().transform((v, ctx) => {
-  const code = toSubStreamCode(v);
-  if (!code) ctx.addIssue({ code: "custom", message: `Unknown subStream "${v}"` });
-  return code ?? z.NEVER;
-});
+// A listed sub-stream (code or label) is normalised to its code; anything else is a custom
+// sub-stream the student typed under "Others" and is stored as typed (trimmed).
+const subStreamSchema = z
+  .string()
+  .trim()
+  .min(1, "subStream must not be empty")
+  .max(SUB_STREAM_MAX_LENGTH)
+  .transform((v) => toSubStreamCode(v) ?? v);
 // Class 11/12 only; pair + class rules are enforced in resolveStreamWrite (service layer).
 const streamFields = {
   stream: streamSchema.optional(),

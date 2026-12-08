@@ -211,7 +211,7 @@ Extends `User` (role=STUDENT).
 | isDiscontinued | Boolean | dropped out of the project mid-way; default `false` — see below |
 | discontinuedAt | DateTime? | set when `isDiscontinued` flips true, cleared on reinstate |
 | firstLanguage | String? | Class 11/12 only, free text (e.g. "English"). Optional; pre-fills the First Language row of the pre-counselling academic-record table. |
-| stream, subStream | String? | Class 11/12 only. Stable codes (`SCIENCE`/`PCM`, …) from `src/common/constants/streams.ts`; null for Class 9/10 and for legacy 11/12 rows not yet prompted. Pair validity + class rules enforced in the service layer (`resolveStreamWrite`), not the DB, so new sub-streams need no migration. Editable by the student only while `DRAFT` |
+| stream, subStream | String? | Class 11/12 only. Stable codes (`SCIENCE`/`PCM`, …) from `src/common/constants/streams.ts` — `subStream` may instead hold a custom free-text value (student picked "Others", ≤100 chars); null for Class 9/10 and for legacy 11/12 rows not yet prompted. Pair validity + class rules enforced in the service layer (`resolveStreamWrite`), not the DB, so new sub-streams need no migration. Editable by the student only while `DRAFT` |
 | discontinuedReason | String? | optional free-text reason from `POST /students/{id}/discontinue` |
 
 Earlier revisions of this schema had a single `parentName` field (matching the

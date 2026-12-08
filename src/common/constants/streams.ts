@@ -51,9 +51,19 @@ export function streamLabel(code: string | null | undefined): string | null {
   return STREAMS.find((s) => s.code === code)?.label ?? null;
 }
 
+// Known code -> its label; any other non-empty value is a custom sub-stream the student
+// typed ("Others" on the profile form) and is its own label.
 export function subStreamLabel(code: string | null | undefined): string | null {
-  return SUB_STREAMS.find((s) => s.code === code)?.label ?? null;
+  if (!code) return null;
+  return SUB_STREAMS.find((s) => s.code === code)?.label ?? code;
 }
+
+// True for one of the listed sub-stream codes; false for a custom (free-text) value.
+export function isKnownSubStream(code: string | null | undefined): code is SubStreamCode {
+  return !!code && SUB_STREAMS.some((s) => s.code === code);
+}
+
+export const SUB_STREAM_MAX_LENGTH = 100;
 
 export function streamOfSubStream(code: string): StreamCode | undefined {
   return SUB_STREAMS.find((s) => s.code === code)?.stream;

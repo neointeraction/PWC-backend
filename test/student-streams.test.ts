@@ -4,6 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/config/prisma.js";
 import { setStage } from "./helpers/stage.js";
 import { classLevel, isSeniorClass } from "../src/common/constants/streams.js";
+import { assessmentBankCode } from "../src/common/utils/studentCohort.js";
 import { questionScopeWhere } from "../src/modules/assessment/assessment.service.js";
 
 const app = createApp();
@@ -108,13 +109,78 @@ describe("Class 11/12 stream & sub-stream", () => {
     it("admin PATCH sets the pair, validates it, and clears it when the class drops to 9/10", async () => {
       const created = await makeStudent("Class 11");
       const id = created.body.student.id;
-      const bad = await authRequest(app).patch(`/api/v1/students/${id}`).send({ stream: "SCIENCE", subStream: "PCB_PSYCHOLOGY_X" });
+      const bad = await authRequest(app).patch(`/api/v1/students/${id}`).send({ stream: "COMMERCE", subStream: "PCB" });
       expect(bad.status).toBe(400);
       const ok = await authRequest(app).patch(`/api/v1/students/${id}`).send({ stream: "SCIENCE", subStream: "PCB" });
       expect(ok.status).toBe(200);
       expect(ok.body).toMatchObject({ stream: "SCIENCE", subStream: "PCB" });
       const down = await authRequest(app).patch(`/api/v1/students/${id}`).send({ className: "Class 10" });
       expect(down.body).toMatchObject({ stream: null, subStream: null });
+    });
+  });
+
+  describe("custom sub-stream (\"Others\")", () => {
+    it("stores a custom subStream as typed (trimmed) and reads it back unchanged", async () => {
+      const created = await makeStudent("Class 11", { stream: "SCIENCE", subStream: "  PCM + Biotechnology  " });
+      expect(created.status).toBe(201);
+      expect(created.body.student).toMatchObject({ stream: "SCIENCE", subStream: "PCM + Biotechnology" });
+
+      const id = created.body.student.id;
+      const patched = await authRequest(app)
+        .patch(`/api/v1/students/${id}`)
+        .send({ stream: "Commerce", subStream: "Commerce with Entrepreneurship" });
+      expect(patched.status).toBe(200);
+      expect(patched.body).toMatchObject({ stream: "COMMERCE", subStream: "Commerce with Entrepreneurship" });
+
+      const get = await authRequest(app).get(`/api/v1/students/${id}`);
+      expect(get.body).toMatchObject({ stream: "COMMERCE", subStream: "Commerce with Entrepreneurship" });
+    });
+
+    it("PATCH /students/me saves a custom subStream and GET /students/me returns it as-is", async () => {
+      const created = await makeStudent("Class 12");
+      const userId = created.body.student.userId;
+      const patch = await authRequest(app, "STUDENT", { userId })
+        .patch("/api/v1/students/me")
+        .send({ stream: "HUMANITIES", subStream: "Humanities with Sociology" });
+      expect(patch.status).toBe(200);
+      const get = await authRequest(app, "STUDENT", { userId }).get("/api/v1/students/me");
+      expect(get.status).toBe(200);
+      expect(get.body).toMatchObject({
+        stream: "HUMANITIES",
+        subStream: "Humanities with Sociology",
+        subStreamLabel: "Humanities with Sociology",
+      });
+    });
+
+    it("still normalises a listed label to its code", async () => {
+      const res = await makeStudent("Class 11", { stream: "SCIENCE", subStream: "pcm + computer science" });
+      expect(res.body.student.subStream).toBe("PCM_COMPUTER_SCIENCE");
+    });
+
+    it("rejects an empty / whitespace-only or over-long subStream, and still validates stream (400)", async () => {
+      expect((await makeStudent("Class 11", { stream: "SCIENCE", subStream: "" })).status).toBe(400);
+      expect((await makeStudent("Class 11", { stream: "SCIENCE", subStream: "   " })).status).toBe(400);
+      expect((await makeStudent("Class 11", { stream: "SCIENCE", subStream: "x".repeat(101) })).status).toBe(400);
+      expect((await makeStudent("Class 11", { stream: "Engineering", subStream: "Robotics" })).status).toBe(400);
+    });
+
+    it("picks the stream-level bank and falls back to general + stream-level questions", async () => {
+      expect(assessmentBankCode("CLASS_11_12", "SCIENCE")).toBe("CLASS_11_12_SCIENCE");
+      expect(assessmentBankCode("CLASS_11_12", "COMMERCE")).toBe("CLASS_11_12_COMMERCE");
+      expect(assessmentBankCode("CLASS_11_12", "HUMANITIES")).toBe("CLASS_11_12_HUMANITIES");
+
+      const s = await makeStudent("Class 11", { stream: "SCIENCE", subStream: "PCM + Biotechnology" });
+      const list = await authRequest(app)
+        .get("/api/v1/assessment/questions")
+        .query({ cohort: COHORT, studentId: s.body.student.id });
+      expect(list.status).toBe(200);
+      expect(list.body.map((q: { questionCode: string }) => q.questionCode)).toEqual(["T1", "T2"]);
+
+      await setStage(s.body.student.id, "PRE_COUNSELLING_FORMS_SUBMITTED");
+      const start = await authRequest(app)
+        .post("/api/v1/assessment/attempts")
+        .send({ studentId: s.body.student.id, cohort: COHORT });
+      expect(start.status).toBe(200);
     });
   });
 

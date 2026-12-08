@@ -2036,4 +2036,5 @@ PATCH /api/v1/students/me
 ```
 
 - Existing Class 11/12 students have `stream: null` until they fill the form — prompt them. `confirm-profile` returns 400 until both are set; the assessment (`GET /assessment/questions`, `POST /assessment/attempts`) returns **409 "Profile stream not set"**.
+- **"Others" sub-stream**: send the student's typed text as `subStream` (e.g. `{ "stream": "SCIENCE", "subStream": "PCM + Biotechnology" }`). Anything not in the listed codes/labels is stored trimmed and returned unchanged in both `subStream` and `subStreamLabel`; empty/whitespace → 400, >100 chars → 400. To re-select "Others" on reload, compare **`subStreamLabel`** (not `subStream`, which is a code like `"PCM"` for listed values) against the known label list — no match means custom, prefill the text box with it. The student gets their stream's assessment bank.
 - Full code/label table: `docs/api-list.md` → "Stream & sub-stream".
